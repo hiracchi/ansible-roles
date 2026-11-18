@@ -86,8 +86,7 @@
   notify:
     - restart slurmd
 
-# slurmd の上限をパッケージのユニット任せにせず明示する。PropagateResourceLimitsExcept で
-# 投入側の上限を引き継がない項目は、ジョブが slurmd の上限をそのまま使うため
+# slurmd の drop-in 置き場。LimitMEMLOCK と再起動設定の両方で使うため無条件で作る
 - name: Make slurmd systemd drop-in directory
   become: true
   ansible.builtin.file:
@@ -96,8 +95,9 @@
     mode: '0755'
     owner: root
     group: root
-  when: slurm_slurmd_limit_memlock | length > 0
 
+# slurmd の上限をパッケージのユニット任せにせず明示する。PropagateResourceLimitsExcept で
+# 投入側の上限を引き継がない項目は、ジョブが slurmd の上限をそのまま使うため
 - name: Setup slurmd LimitMEMLOCK drop-in
   become: true
   ansible.builtin.copy:
@@ -120,6 +120,23 @@
     path: /etc/systemd/system/slurmd.service.d/limits.conf
     state: absent
   when: slurm_slurmd_limit_memlock | length == 0
+  notify:
+    - Reload systemd
+    - restart slurmd
+
+# slurmd は munge の起動に失敗すると止まったままになるため、失敗時に再試行させる
+- name: Restart slurmd on failure
+  become: yes
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/slurmd.service.d/10-ansible-restart.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      # ansible (slurm_client ロール) が管理する
+      [Service]
+      Restart=on-failure
+      RestartSec=10
   notify:
     - Reload systemd
     - restart slurmd

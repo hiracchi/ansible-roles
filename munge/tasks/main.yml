@@ -1,10 +1,23 @@
 ---
+# munge のアカウントは、ローカルの /etc/group と /etc/passwd に必ず登録する。
+# NIS にも同じ uid/gid で公開されている(NIS の MINUID より大きい)ため、通常の user/group モジュールは
+# NIS 上の munge を「存在する」と判断し、ローカルに作らない。NIS にしかないと、起動時に
+# ypbind の準備前に munged が起動して「Unknown user」(status=217/USER) で失敗する。
+# local: yes はローカルファイルだけで存在を確認し、libuser の lgroupadd / luseradd で作成する。
+- name: install libuser (lgroupadd / luseradd for local accounts)
+  become: yes
+  ansible.builtin.apt:
+    pkg:
+      - libuser
+    state: present
+
 - name: add munge group
   become: yes
   ansible.builtin.group:
     name: munge
     gid: "{{ munge_gid }}"
     system: yes
+    local: yes
 
 - name: add munge user
   become: yes
@@ -16,6 +29,7 @@
     system: yes
     home: /nonexistent
     shell: /usr/sbin/nologin
+    local: yes
 
 - name: install munge
   become: yes
@@ -23,6 +37,34 @@
     pkg:
       - munge
     state: present
+
+# 保険として、ユーザー/グループの名前解決(NIS を含む)が使えるようになってから起動し、
+# 失敗しても再試行させる。nss-user-lookup.target は受け身の target なので After= のみ指定する
+- name: Ensure munge.service drop-in directory exists
+  become: yes
+  ansible.builtin.file:
+    path: /etc/systemd/system/munge.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Order munge after user lookups and restart it on failure
+  become: yes
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/munge.service.d/10-ansible-nss.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      # ansible (munge ロール) が管理する
+      [Unit]
+      After=nss-user-lookup.target
+
+      [Service]
+      Restart=on-failure
+      RestartSec=10
+  notify: reload systemd
 
 - name: Ensure secrets directory exists on controller
   ansible.builtin.file:

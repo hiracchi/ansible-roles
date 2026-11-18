@@ -1,3 +1,8 @@
+- name: reload systemd
+  become: yes
+  ansible.builtin.systemd:
+    daemon_reload: yes
+
 - name: restart munge
   become: yes
   service:
