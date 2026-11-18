@@ -1,0 +1,33 @@
+---
+# 読み取り専用。SNMP の GET/WALK のみを使い、RTX の設定は変更しない
+
+- name: Check that the SNMP community is set
+  ansible.builtin.assert:
+    that:
+      - rtx_ip_community | length > 0
+    fail_msg: >-
+      rtx_snmp_community が未設定です。
+      ansible-jarvis の host_vars/jarvis-rtx1200.yml に ansible-vault で暗号化して設定してください。
+    quiet: true
+
+- name: Get IP addresses per ifIndex via SNMP
+  ansible.builtin.script:
+    cmd: >-
+      rtx_ip_snmp.py {{ rtx_ip_host | quote }}
+      -v {{ rtx_ip_snmp_version | quote }}
+      -t {{ rtx_ip_timeout }} -r {{ rtx_ip_retries }}
+      --json
+      {{ rtx_ip_ifindexes | map('regex_replace', '^', '-i ') | join(' ') }}
+    executable: "{{ ansible_playbook_python }}"
+  environment:
+    RTX_SNMP_COMMUNITY: "{{ rtx_ip_community }}"
+  register: rtx_ip_result
+  changed_when: false
+
+- name: Store the result as a fact
+  ansible.builtin.set_fact:
+    rtx_ip_addresses: "{{ rtx_ip_result.stdout | from_json }}"
+
+- name: Show the IP addresses per ifIndex
+  ansible.builtin.debug:
+    var: rtx_ip_addresses

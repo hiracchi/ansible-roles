@@ -1,0 +1,16 @@
+---
+# RTX の SNMP (ipAdEntIfIndex) から ifIndex ごとの IP アドレスを読み取る(読み取り専用)
+rtx_ip_target_host: jarvis-rtx1200
+rtx_ip_host: "{{ hostvars[rtx_ip_target_host].ansible_host }}"
+
+# SNMP コミュニティ(読み取り専用)。host_vars/jarvis-rtx1200.yml に rtx_snmp_community として
+# ansible-vault で暗号化して置く。未設定の場合はタスクが失敗する
+rtx_ip_community: "{{ hostvars[rtx_ip_target_host].rtx_snmp_community | default('') }}"
+
+rtx_ip_snmp_version: "2c"
+rtx_ip_timeout: 2
+rtx_ip_retries: 2
+
+# 取得する ifIndex。LAN1〜3 が 1〜3 とは限らないため、実機で確認した値を -e で上書きできる
+# 例: ansible-playbook rtx_ip.yml -e '{"rtx_ip_ifindexes": [1, 2, 3, 4]}'
+rtx_ip_ifindexes: [1, 2, 3]
