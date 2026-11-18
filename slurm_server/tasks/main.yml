@@ -101,3 +101,12 @@
     mode: '0755'
     owner: root
     group: root
+
+- name: install slurm-check troubleshooting helper
+  become: yes
+  ansible.builtin.copy:
+    src: slurm-check.sh
+    dest: /usr/local/sbin/slurm-check
+    mode: '0755'
+    owner: root
+    group: root
