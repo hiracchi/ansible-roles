@@ -45,3 +45,22 @@
   loop_control:
     label: "{{ item.mount_point | default(item.src | default('unknown')) }}"
   notify: Reload systemd daemon
+
+# noauto + x-systemd.automount の場合、fstab に書くだけでは automount ユニットが起動せず、
+# 次回の再起動まで、マウントポイントは中身の空のローカルディレクトリのままになる。
+# daemon-reload の後に、.automount ユニットを起動する
+- name: Apply pending systemd reload before starting automount units
+  ansible.builtin.meta: flush_handlers
+
+- name: Start automount units for x-systemd.automount mounts
+  ansible.builtin.systemd:
+    # 例: /mnt/home1 -> mnt-home1.automount (ハイフンなどを含むパスは未対応)
+    name: "{{ (item.mount_point | trim('/') | replace('/', '-')) ~ '.automount' }}"
+    state: started
+  become: true
+  loop: "{{ nfs_client_mounts }}"
+  loop_control:
+    label: "{{ item.mount_point }}"
+  when:
+    - "'x-systemd.automount' in (item.opts | default(''))"
+    - item.state | default('present') != 'absent'
