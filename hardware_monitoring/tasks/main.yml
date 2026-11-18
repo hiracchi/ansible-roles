@@ -5,6 +5,14 @@
     name: "{{ hardware_monitoring_packages }}"
     state: present
 
+- name: Enable and start rasdaemon (hardware error logging)
+  become: true
+  ansible.builtin.systemd:
+    name: rasdaemon
+    enabled: true
+    state: started
+  when: hardware_monitoring_rasdaemon_enabled | bool
+
 - name: Check whether an IPMI device exists
   ansible.builtin.stat:
     path: "{{ item }}"

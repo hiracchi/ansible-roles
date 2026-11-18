@@ -1,9 +1,15 @@
 ---
 # 物理ホストの温度・電圧・ファン等を確認するためのパッケージ
 # dmidecode は BIOS・マザーボード・メモリ構成の確認(トラブルシュート)に使う
+# rasdaemon は MCE(Machine Check)・EDAC(メモリ)・PCIe などのハードウェアエラーを記録する。
+# 突然の再起動の原因調査に使う(ras-mc-ctl --errors)
 hardware_monitoring_packages:
   - lm-sensors
   - dmidecode
+  - rasdaemon
+
+# true にすると rasdaemon を有効化して起動する
+hardware_monitoring_rasdaemon_enabled: true
 
 # IPMI(BMC)を搭載したホストで使うパッケージ。デバイスが無いホストでは導入しない
 hardware_monitoring_ipmi_packages:
