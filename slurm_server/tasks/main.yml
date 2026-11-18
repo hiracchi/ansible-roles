@@ -1,10 +1,20 @@
 ---
+# slurmctld は slurm ユーザーで起動するため、NIS の準備を待たずに済むよう、
+# ローカルの /etc/passwd と /etc/group にも必ず登録する(munge ロールと同じ理由)。
+- name: install libuser (lgroupadd / luseradd for local accounts)
+  become: yes
+  ansible.builtin.apt:
+    pkg:
+      - libuser
+    state: present
+
 - name: add slurm group
   become: yes
   ansible.builtin.group:
     name: slurm
     gid: 64030
     system: yes
+    local: yes
 
 - name: add slurm user
   become: yes
@@ -16,6 +26,7 @@
     system: yes
     home: /nonexistent
     shell: /usr/sbin/nologin
+    local: yes
 
 - name: install slurm server packages
   become: yes
