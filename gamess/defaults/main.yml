@@ -1,0 +1,60 @@
+---
+# defaults file for gamess
+
+# --- ソース ---
+gamess_version: "2024R2"
+# コントローラ上のソース tarball。実行時にターゲットへ転送して展開する
+gamess_tarball_src: "{{ lookup('ansible.builtin.env', 'HOME') }}/gamess-{{ gamess_version }}.tar.gz"
+
+# --- インストール先 ---
+# ソース展開とビルドをこのディレクトリで行い、そのまま実行にも使う(GMSPATH)。
+# クラスタで共有する場合は NFS 上のパスを指定し、ビルドは 1 台(head ノード)だけで行う
+gamess_install_dir: "/opt/gamess"
+# 展開・ビルド・設定ファイルの書き換えを行うユーザー。
+# NFS が root_squash の場合は、その NFS に書き込めるユーザーを指定する
+gamess_become_user: "root"
+
+# --- ビルド構成 ---
+# lked で作る実行ファイルの版番号(gamess.<版>.x)。rungms の第 2 引数で指定するもの
+gamess_exec_version: "00"
+gamess_fortran: "gfortran"
+# GAMESS 2024R2 は gfortran 14 までしか認識せず、GCC 15 は C の既定が C23 になり DDI のコンパイルに失敗する。
+# そのため gcc-<版> / gfortran-<版> を入れ、gcc / gfortran / cc の名前でそれを使ってビルドする。
+# 空文字にすると、システム既定のコンパイラをそのまま使う
+gamess_gcc_version: "14"
+gamess_math: "openblas"
+# GAMESS は 64 ビット整数(ILP64)版の「スタティック」OpenBLAS(libopenblas64.a)を要求する。
+# Ubuntu では libopenblas64-pthread-dev が提供する。静的リンクなので、実行ノードに OpenBLAS は不要
+gamess_mathlib_path: "/usr/lib/{{ ansible_facts['architecture'] }}-linux-gnu/openblas64-pthread"
+# 通信は sockets(1 ノード内の並列と Slurm のシングルノード利用)
+gamess_ddi_comm: "sockets"
+# make の並列数
+gamess_build_jobs: "{{ ansible_facts['processor_vcpus'] | default(4) }}"
+# ビルドに必要なパッケージ
+gamess_build_packages: >-
+  {{ ['build-essential', 'csh', 'tcsh', 'libopenblas64-pthread-dev', 'python3-jinja2']
+     + (['gcc-' ~ gamess_gcc_version, 'gfortran-' ~ gamess_gcc_version]
+        if gamess_gcc_version | length > 0 else ['gfortran']) }}
+
+# ビルド時の環境変数。gamess_gcc_version を指定した場合は、そのコンパイラを gcc / gfortran / cc の名前で先頭に出す
+gamess_build_env: >-
+  {{ {'PATH': gamess_install_dir ~ '/.toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}
+     if gamess_gcc_version | length > 0 else {} }}
+
+# --- rungms の実行環境 ---
+# rungms のインタープリタ。実行するすべてのノードに tcsh が必要(/bin/csh は BSD csh のことがあり、使えない)
+gamess_tcsh_path: "/usr/bin/tcsh"
+# 計算中のスクラッチ(各ノードのローカルを推奨。実行ノードに存在する必要がある)
+gamess_scr_dir: "/tmp"
+# リスタートファイル等の置き場所
+gamess_userscr_dir: "~"
+
+# --- environment-modules ---
+gamess_modulefile_enabled: true
+# modulefile の置き場所。既定ではインストール先(共有 NFS)に置く。
+# 利用側は「module use <このディレクトリ>」で参照できる
+gamess_modulefile_dir: "{{ gamess_install_dir }}/modulefiles"
+
+# --- 動作確認 ---
+# true にすると、ビルド後に exam01 を 1 コアで実行し、正常終了を確認する
+gamess_run_smoke_test: false

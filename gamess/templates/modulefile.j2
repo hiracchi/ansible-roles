@@ -1,0 +1,11 @@
+#%Module1.0
+# ansible (gamess ロール) が管理する
+proc ModulesHelp { } {
+    puts stderr "GAMESS {{ gamess_version }}"
+    puts stderr "  rungms <JOB.inp> {{ gamess_exec_version }} <NCPUS>"
+}
+module-whatis "GAMESS {{ gamess_version }} (General Atomic and Molecular Electronic Structure System)"
+
+set root {{ gamess_install_dir }}
+setenv GMSPATH $root
+prepend-path PATH $root

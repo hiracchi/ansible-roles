@@ -1,0 +1,154 @@
+---
+# tasks file for gamess
+# ソース tarball を展開して、非対話で install.info を作り、ビルドする。
+# 再実行しても、すでにビルド済み(gamess.<版>.x がある)なら何もしない。
+
+- name: Assert distribution is Debian/Ubuntu family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "This role only supports Debian/Ubuntu family hosts."
+
+- name: Check the source tarball exists on the controller
+  ansible.builtin.stat:
+    path: "{{ gamess_tarball_src }}"
+  delegate_to: localhost
+  become: false
+  register: gamess_tarball_stat
+
+- name: Assert the source tarball exists on the controller
+  ansible.builtin.assert:
+    that: gamess_tarball_stat.stat.exists
+    fail_msg: "ソース tarball が見つかりません: {{ gamess_tarball_src }} (gamess_tarball_src で指定してください)"
+
+- name: Install build prerequisites
+  become: true
+  ansible.builtin.apt:
+    name: "{{ gamess_build_packages }}"
+    state: present
+
+- name: Build and install GAMESS
+  become: true
+  become_user: "{{ gamess_become_user }}"
+  environment: "{{ gamess_build_env }}"
+  block:
+    - name: Check whether GAMESS is already built
+      ansible.builtin.stat:
+        path: "{{ gamess_install_dir }}/gamess.{{ gamess_exec_version }}.x"
+      register: gamess_built
+
+    - name: Ensure install directory exists
+      ansible.builtin.file:
+        path: "{{ gamess_install_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Ensure toolchain directory exists
+      ansible.builtin.file:
+        path: "{{ gamess_install_dir }}/.toolchain/bin"
+        state: directory
+        mode: "0755"
+      when: gamess_gcc_version | length > 0
+
+    - name: Link gcc / cc / gfortran to the pinned compiler version
+      ansible.builtin.file:
+        path: "{{ gamess_install_dir }}/.toolchain/bin/{{ item.name }}"
+        src: "/usr/bin/{{ item.target }}-{{ gamess_gcc_version }}"
+        state: link
+        force: true  # check モードなどで、リンク先がまだ無くても作れるようにする
+      loop:
+        - { name: gcc, target: gcc }
+        - { name: cc, target: gcc }
+        - { name: gfortran, target: gfortran }
+      when: gamess_gcc_version | length > 0
+
+    - name: Extract the source tarball (copied from the controller)
+      ansible.builtin.unarchive:
+        src: "{{ gamess_tarball_src }}"
+        dest: "{{ gamess_install_dir }}"
+        extra_opts:
+          - --strip-components=1
+        creates: "{{ gamess_install_dir }}/Makefile"
+      when: not gamess_built.stat.exists
+
+    - name: Get gfortran full version
+      ansible.builtin.command: gfortran -dumpfullversion
+      register: gamess_gfortran_full
+      changed_when: false
+      check_mode: false
+      when: not gamess_built.stat.exists and gamess_fortran == 'gfortran'
+
+    - name: Generate install.info (non-interactive)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['/usr/bin/python3', 'bin/create-install-info.py',
+              '--path', gamess_install_dir,
+              '--build_path', gamess_install_dir,
+              '--target', 'linux64',
+              '--fortran', gamess_fortran,
+              '--math', gamess_math,
+              '--mathlib_path', gamess_mathlib_path,
+              '--ddi_comm', gamess_ddi_comm,
+              '--version', gamess_exec_version]
+             + (['--fortran_version', (gamess_gfortran_full.stdout.split('.') + ['0'])[:2] | join('.')]
+                if gamess_fortran == 'gfortran' else []) }}
+        chdir: "{{ gamess_install_dir }}"
+        creates: "{{ gamess_install_dir }}/install.info"
+      when: not gamess_built.stat.exists
+
+    - name: Build DDI (ddikick.x)
+      ansible.builtin.command:
+        cmd: make ddi
+        chdir: "{{ gamess_install_dir }}"
+        creates: "{{ gamess_install_dir }}/ddikick.x"
+      async: 3600
+      poll: 30
+      when: not gamess_built.stat.exists
+
+    - name: Build GAMESS (gamess.{{ gamess_exec_version }}.x)
+      ansible.builtin.command:
+        cmd: "make -j {{ gamess_build_jobs }}"
+        chdir: "{{ gamess_install_dir }}"
+        creates: "{{ gamess_install_dir }}/gamess.{{ gamess_exec_version }}.x"
+      async: 14400
+      poll: 60
+      when: not gamess_built.stat.exists
+
+    - name: Set scratch and install paths in rungms
+      ansible.builtin.replace:
+        path: "{{ gamess_install_dir }}/rungms"
+        regexp: "{{ item.regexp }}"
+        replace: "{{ item.replace }}"
+      loop:
+        # Ubuntu の /bin/csh は、環境によって BSD csh になり、rungms を解釈できない(Illegal variable name)
+        - { regexp: '^#!/bin/csh -f$', replace: '#!{{ gamess_tcsh_path }} -f' }
+        - { regexp: '^set SCR=~/gamess/restart$', replace: 'set SCR={{ gamess_scr_dir }}' }
+        - { regexp: '^set USERSCR=~/gamess/restart$', replace: 'set USERSCR={{ gamess_userscr_dir }}' }
+        - { regexp: '^set GMSPATH=~/gamess$', replace: 'set GMSPATH={{ gamess_install_dir }}' }
+
+    - name: Ensure modulefile directory exists
+      ansible.builtin.file:
+        path: "{{ gamess_modulefile_dir }}/gamess"
+        state: directory
+        mode: "0755"
+      when: gamess_modulefile_enabled | bool
+
+    - name: Install modulefile
+      ansible.builtin.template:
+        src: modulefile.j2
+        dest: "{{ gamess_modulefile_dir }}/gamess/{{ gamess_version }}"
+        mode: "0644"
+      when: gamess_modulefile_enabled | bool
+
+- name: Run smoke test (exam01)
+  when: gamess_run_smoke_test | bool
+  become: true
+  become_user: "{{ gamess_become_user }}"
+  block:
+    - name: Run exam01 with 1 core
+      ansible.builtin.shell:
+        cmd: >-
+          {{ gamess_install_dir }}/rungms {{ gamess_install_dir }}/tests/standard/exam01.inp
+          {{ gamess_exec_version }} 1 > /tmp/gamess-exam01.log 2>&1;
+          grep -q 'EXECUTION OF GAMESS TERMINATED NORMALLY' /tmp/gamess-exam01.log
+      changed_when: false

@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  author: toshi
+  description: Ansible role for building and installing GAMESS from a source tarball.
+  license: MIT
+  min_ansible_version: 2.9
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - gamess
+    - chemistry
+    - hpc
+
+dependencies: []
