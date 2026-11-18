@@ -1,10 +1,20 @@
 ---
+# slurmd は設定の読み込み時に SlurmUser(slurm) を引くため、NIS の準備を待たずに済むよう、
+# ローカルの /etc/passwd と /etc/group にも必ず登録する(munge ロールと同じ理由)。
+- name: install libuser (lgroupadd / luseradd for local accounts)
+  become: yes
+  ansible.builtin.apt:
+    pkg:
+      - libuser
+    state: present
+
 - name: add slurm group
   become: yes
   ansible.builtin.group:
     name: slurm
     gid: 64030
     system: yes
+    local: yes
 
 - name: add slurm user
   become: yes
@@ -16,6 +26,12 @@
     system: yes
     home: /nonexistent
     shell: /usr/sbin/nologin
+    local: yes
+
+- name: Place slurm accounts before the NIS '+' line
+  ansible.builtin.include_tasks: "{{ role_path }}/../munge/tasks/nis_order.yml"
+  vars:
+    nis_order_accounts: [slurm]
 
 - name: install slurm client packages
   become: yes

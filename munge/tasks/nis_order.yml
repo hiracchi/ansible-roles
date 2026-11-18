@@ -1,0 +1,39 @@
+---
+# ローカルアカウントを、NIS の "+" 行(compat モード)より前に並べ直す。
+# luseradd / lgroupadd はファイルの末尾に追加するため、"+::::::" の後ろに入ると、
+# 起動時に ypbind が準備できていないとローカルのエントリが使われず "Unknown user" になる。
+# 呼び出し側で nis_order_accounts (アカウント名のリスト) を指定する。
+- name: Place local accounts before the NIS '+' line
+  become: yes
+  ansible.builtin.shell:
+    cmd: |
+      "{{ ansible_facts.python.executable | default('/usr/bin/python3') }}" - {{ nis_order_accounts | map('quote') | join(' ') }} <<'PYEOF'
+      import os, sys
+      names = set(sys.argv[1:])
+      changed = False
+      for path in ("/etc/passwd", "/etc/group", "/etc/shadow", "/etc/gshadow"):
+          if not os.path.exists(path):
+              continue
+          with open(path) as f:
+              lines = f.read().splitlines()
+          plus = next((i for i, l in enumerate(lines) if l.startswith("+")), None)
+          if plus is None:
+              continue
+          moved = [l for l in lines[plus + 1:] if l.split(":", 1)[0] in names]
+          if not moved:
+              continue
+          rest = [l for i, l in enumerate(lines) if not (i > plus and l in moved)]
+          plus = next(i for i, l in enumerate(rest) if l.startswith("+"))
+          new = rest[:plus] + moved + rest[plus:]
+          st = os.stat(path)
+          tmp = path + ".nis-order.tmp"
+          with open(tmp, "w") as f:
+              f.write("\n".join(new) + "\n")
+          os.chown(tmp, st.st_uid, st.st_gid)
+          os.chmod(tmp, st.st_mode & 0o7777)
+          os.replace(tmp, path)
+          changed = True
+      print("CHANGED" if changed else "OK")
+      PYEOF
+  register: nis_order_result
+  changed_when: "'CHANGED' in nis_order_result.stdout"

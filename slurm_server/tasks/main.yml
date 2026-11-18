@@ -28,6 +28,11 @@
     shell: /usr/sbin/nologin
     local: yes
 
+- name: Place slurm accounts before the NIS '+' line
+  ansible.builtin.include_tasks: "{{ role_path }}/../munge/tasks/nis_order.yml"
+  vars:
+    nis_order_accounts: [slurm]
+
 - name: install slurm server packages
   become: yes
   ansible.builtin.apt:

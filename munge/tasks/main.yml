@@ -31,6 +31,12 @@
     shell: /usr/sbin/nologin
     local: yes
 
+# luseradd は末尾に追加するため、NIS の "+" 行より後ろに入ると起動時に使われない
+- name: Place munge accounts before the NIS '+' line
+  ansible.builtin.include_tasks: nis_order.yml
+  vars:
+    nis_order_accounts: [munge]
+
 - name: install munge
   become: yes
   ansible.builtin.apt:
