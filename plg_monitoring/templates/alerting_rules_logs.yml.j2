@@ -53,5 +53,5 @@ groups:
           severity: "critical"
           cluster: "{{ plg_monitoring_cluster_name }}"
         annotations:
-          summary: "OOM Killer invoked on {{ '{{' }} $labels.host {{ '}}' }}"
+          summary: "OOM Killer invoked"
           description: "Out Of Memory (OOM) killer has terminated one or more processes on {{ '{{' }} $labels.host {{ '}}' }} within the last 5 minutes."

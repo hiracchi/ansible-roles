@@ -11,7 +11,7 @@ contactPoints:
         sendResolved: true
         settings:
           url: "{{ receiver.url }}"
-          message: "🚨 [{{ plg_monitoring_cluster_name }} Alert] {{ '{{' }} .CommonLabels.alertname {{ '}}' }}\n{{ '{{' }} range .Alerts {{ '}}' }}• {{ '{{' }} .Annotations.summary {{ '}}' }}\n{{ '{{' }} end {{ '}}' }}"
+          message: "🚨 [{{ plg_monitoring_cluster_name }} Alert] {{ '{{' }} .CommonLabels.alertname {{ '}}' }}\n{{ '{{' }} range .Alerts {{ '}}' }}• {{ '{{' }} .Annotations.summary {{ '}}' }}{{ '{{' }} if not .Labels.name {{ '}}' }}{{ '{{' }} with .Labels.instance {{ '}}' }} — {{ '{{' }} . {{ '}}' }}{{ '{{' }} end {{ '}}' }}{{ '{{' }} end {{ '}}' }}{{ '{{' }} with .Labels.host {{ '}}' }} — {{ '{{' }} . {{ '}}' }}{{ '{{' }} end {{ '}}' }}\n{{ '{{' }} end {{ '}}' }}"
 {% if receiver.avatar_url is defined %}
           avatar_url: "{{ receiver.avatar_url }}"
 {% endif %}

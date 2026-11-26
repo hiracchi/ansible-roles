@@ -18,7 +18,10 @@ groups:
             datasourceUid: "Prometheus"
             model:
               editorMode: "code"
-              expr: "up{job=\"node_exporter\"} == 0"
+              # ホストごとに、最後のデータ(Alloy が送る up)が届いてから、何秒たったかを調べる。
+              # 「up == 0」だと、正常なときに結果が空になり、「データなし」が、常にアラートになってしまうため。
+              # instance が IP アドレス形式のもの(撤去した古い取得先 127.0.0.1:9100 など)は対象にしない
+              expr: "time() - max_over_time(timestamp(up{job=\"node_exporter\",instance!~\"[0-9].*\"})[1d:30s])"
               instant: true
               range: false
               refId: "A"
@@ -27,7 +30,7 @@ groups:
             model:
               conditions:
                 - evaluator:
-                    params: [0]
+                    params: [180]
                     type: "gt"
                   operator:
                     type: "and"
@@ -44,15 +47,15 @@ groups:
               expression: "A"
               refId: "B"
               type: "threshold"
-        noDataState: "Alerting"
+        noDataState: "OK"
         execErrState: "Alerting"
         for: "{{ plg_monitoring_alert_host_down_for }}"
         labels:
           severity: "critical"
           cluster: "{{ plg_monitoring_cluster_name }}"
         annotations:
-          summary: "Host {{ '{{' }} $labels.instance {{ '}}' }} is DOWN"
-          description: "Target node {{ '{{' }} $labels.instance {{ '}}' }} has been unreachable for more than {{ plg_monitoring_alert_host_down_for }}."
+          summary: "Host is DOWN"
+          description: "Target node {{ '{{' }} $labels.instance {{ '}}' }} has not sent any data for more than 3 minutes (Alloy stopped or the host is down)."
 
       - uid: "{{ plg_monitoring_cluster_name | lower }}-loki-down"
         title: "Loki Down ({{ plg_monitoring_cluster_name }})"
@@ -149,7 +152,7 @@ groups:
           severity: "critical"
           cluster: "{{ plg_monitoring_cluster_name }}"
         annotations:
-          summary: "Root disk on {{ '{{' }} $labels.instance {{ '}}' }} has less than {{ plg_monitoring_alert_disk_threshold_percent }}% free space"
+          summary: "Root disk has less than {{ plg_monitoring_alert_disk_threshold_percent }}% free space"
           description: "Disk space utilization is critically high on {{ '{{' }} $labels.instance {{ '}}' }}."
 
 {% if plg_monitoring_alert_cpu_enabled | bool %}
@@ -198,7 +201,7 @@ groups:
           severity: "warning"
           cluster: "{{ plg_monitoring_cluster_name }}"
         annotations:
-          summary: "High CPU usage on {{ '{{' }} $labels.instance {{ '}}' }} (above {{ plg_monitoring_alert_cpu_threshold_percent }}%)"
+          summary: "High CPU usage (above {{ plg_monitoring_alert_cpu_threshold_percent }}%)"
           description: "CPU utilization has been above {{ plg_monitoring_alert_cpu_threshold_percent }}% for more than {{ plg_monitoring_alert_cpu_for }}."
 
 {% endif %}
