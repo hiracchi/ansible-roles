@@ -1,0 +1,26 @@
+# Managed by Ansible (fcitx5_mozc role)
+
+[Hotkey]
+# Enumerate when press trigger key repeatedly
+EnumerateWithTriggerKeys=True
+# Skip first input method while enumerating
+EnumerateSkipFirst=False
+{% if fcitx5_mozc_trigger_keys | length == 0 %}
+TriggerKeys=
+{% else %}
+
+[Hotkey/TriggerKeys]
+{% for key in fcitx5_mozc_trigger_keys %}
+{{ loop.index0 }}={{ key }}
+{% endfor %}
+{% endif %}
+
+[Hotkey/ActivateKeys]
+{% for key in fcitx5_mozc_activate_keys %}
+{{ loop.index0 }}={{ key }}
+{% endfor %}
+
+[Hotkey/DeactivateKeys]
+{% for key in fcitx5_mozc_deactivate_keys %}
+{{ loop.index0 }}={{ key }}
+{% endfor %}

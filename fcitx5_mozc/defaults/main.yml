@@ -1,0 +1,21 @@
+---
+fcitx5_mozc_packages:
+  - fcitx5
+  - fcitx5-mozc
+  - fcitx5-config-qt
+  - fcitx5-frontend-all
+  - im-config
+
+fcitx5_mozc_users:
+  - "{{ ansible_user_id }}"
+
+fcitx5_mozc_configure_im_config: true
+
+fcitx5_mozc_default_layout: us
+fcitx5_mozc_keyboard_im: "keyboard-{{ fcitx5_mozc_default_layout }}"
+
+fcitx5_mozc_trigger_keys: []
+fcitx5_mozc_activate_keys:
+  - Henkan
+fcitx5_mozc_deactivate_keys:
+  - Muhenkan

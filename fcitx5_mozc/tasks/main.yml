@@ -1,0 +1,64 @@
+---
+- name: Install Fcitx5 and Mozc packages
+  become: true
+  ansible.builtin.apt:
+    name: "{{ fcitx5_mozc_packages }}"
+    state: present
+
+- name: Gather passwd database for target users
+  ansible.builtin.getent:
+    database: passwd
+  when: fcitx5_mozc_users | length > 0
+
+- name: Ensure Fcitx5 configuration directory exists for target users
+  become: true
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[item][4] }}/.config/fcitx5"
+    state: directory
+    owner: "{{ item }}"
+    group: "{{ ansible_facts.getent_passwd[item][2] }}"
+    mode: "0700"
+  loop: "{{ fcitx5_mozc_users }}"
+
+- name: Deploy Fcitx5 hotkey configuration for target users
+  become: true
+  ansible.builtin.template:
+    src: config.j2
+    dest: "{{ ansible_facts.getent_passwd[item][4] }}/.config/fcitx5/config"
+    owner: "{{ item }}"
+    group: "{{ ansible_facts.getent_passwd[item][2] }}"
+    mode: "0644"
+  loop: "{{ fcitx5_mozc_users }}"
+
+- name: Deploy Fcitx5 input method profile for target users
+  become: true
+  ansible.builtin.template:
+    src: profile.j2
+    dest: "{{ ansible_facts.getent_passwd[item][4] }}/.config/fcitx5/profile"
+    owner: "{{ item }}"
+    group: "{{ ansible_facts.getent_passwd[item][2] }}"
+    mode: "0644"
+  loop: "{{ fcitx5_mozc_users }}"
+
+- name: Check current im-config setting for target users
+  become: true
+  become_user: "{{ item }}"
+  ansible.builtin.command:
+    cmd: im-config -m
+  register: fcitx5_mozc_im_config_status
+  changed_when: false
+  loop: "{{ fcitx5_mozc_users }}"
+  when: fcitx5_mozc_configure_im_config | bool
+
+- name: Configure im-config to use fcitx5 for target users
+  become: true
+  become_user: "{{ item.item }}"
+  ansible.builtin.command:
+    cmd: im-config -n fcitx5
+  changed_when: true
+  loop: "{{ fcitx5_mozc_im_config_status.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - fcitx5_mozc_configure_im_config | bool
+    - (item.stdout_lines[1] | default('')) != 'fcitx5'
