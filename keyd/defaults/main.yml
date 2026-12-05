@@ -1,0 +1,17 @@
+---
+keyd_package_name: keyd
+keyd_config_dir: /etc/keyd
+keyd_config_path: "{{ keyd_config_dir }}/default.conf"
+
+keyd_ids:
+  - "*"
+
+keyd_main_mappings:
+  leftmeta: overload(meta, muhenkan)
+  rightmeta: overload(meta, henkan)
+
+keyd_extra_sections: {}
+
+keyd_service_name: keyd
+keyd_service_enabled: true
+keyd_service_state: started

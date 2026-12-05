@@ -1,0 +1,6 @@
+---
+- name: Restart keyd
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ keyd_service_name }}"
+    state: restarted

@@ -1,0 +1,32 @@
+---
+- name: Install keyd package
+  become: true
+  ansible.builtin.apt:
+    name: "{{ keyd_package_name }}"
+    state: present
+
+- name: Ensure keyd configuration directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ keyd_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy keyd configuration
+  become: true
+  ansible.builtin.template:
+    src: default.conf.j2
+    dest: "{{ keyd_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart keyd
+
+- name: Ensure keyd service is enabled and started
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ keyd_service_name }}"
+    enabled: "{{ keyd_service_enabled }}"
+    state: "{{ keyd_service_state }}"

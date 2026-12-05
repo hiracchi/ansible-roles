@@ -1,0 +1,18 @@
+# Managed by Ansible (keyd role)
+
+[ids]
+{% for id in keyd_ids %}
+{{ id }}
+{% endfor %}
+
+[main]
+{% for key, value in keyd_main_mappings.items() %}
+{{ key }} = {{ value }}
+{% endfor %}
+{% for section_name, mappings in keyd_extra_sections.items() %}
+
+[{{ section_name }}]
+{% for key, value in mappings.items() %}
+{{ key }} = {{ value }}
+{% endfor %}
+{% endfor %}
