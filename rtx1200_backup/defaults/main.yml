@@ -1,6 +1,15 @@
 ---
 # show config の保存先(ansible を実行するマシン)。設定にはパスワードが含まれるため、リポジトリの外に置く
 rtx_backup_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/rtx-backups"
+# 残す世代数。保存のたびに、新しい順にこの件数を超えた古いものを削除する
+rtx_backup_keep: 30
+# ファイル名に付けるラベル(例: pre, post)。空なら付けない。
+# ラベルを付けた場合は、前回と同じ内容でも保存する(変更の前後を残すため)
+rtx_backup_label: ""
+# show config を保存する。false にすると、設定ファイル一覧の表示だけ行える
+rtx_backup_save_config: true
+# ルーター内蔵フラッシュの設定ファイル一覧(show config list)も表示する
+rtx_backup_list_configs: false
 # 取得元。接続情報は hostvars から読む(既定は inventory の jarvis-rtx1200)
 rtx_target_host: jarvis-rtx1200
 rtx_host: "{{ hostvars[rtx_target_host].ansible_host }}"

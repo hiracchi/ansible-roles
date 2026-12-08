@@ -1,6 +1,15 @@
 ---
 # 読み取り専用。RTX の設定は表示も記録もしない(no_log)。
+# 表示するのは、保存先パス・行数・秘密を伏せた差分・設定ファイル一覧だけ。
 # 接続は localhost から行う(network_cli と yamaha_network.rtx コレクションは使わない)
+
+- name: Validate backup variables
+  ansible.builtin.assert:
+    that:
+      - rtx_backup_keep | int >= 1
+      - rtx_backup_label is match('^[A-Za-z0-9_-]{0,32}$')
+    fail_msg: "rtx_backup_keep は 1 以上、rtx_backup_label は英数字・_・- の 32 文字以内にしてください"
+    quiet: true
 
 - name: Create backup directory on the controller
   ansible.builtin.file:
@@ -12,8 +21,35 @@
   ansible.builtin.script:
     cmd: >-
       rtx_show_config.py {{ rtx_host | quote }} {{ rtx_user | quote }} {{ rtx_backup_dir | quote }}
+      --command config --keep {{ rtx_backup_keep | int }}
+      {% if rtx_backup_label | length > 0 %}--label {{ rtx_backup_label | quote }}{% endif %}
     executable: python3
   environment:
     SSHPASS: "{{ rtx_password }}"
-  changed_when: true
+  register: rtx_backup_result
+  changed_when: "'saved:' in rtx_backup_result.stdout"
   no_log: true
+  when: rtx_backup_save_config | bool
+
+- name: Show backup result (paths and masked diff only)
+  ansible.builtin.debug:
+    var: rtx_backup_result.stdout_lines
+  when: rtx_backup_save_config | bool
+
+- name: List config files stored in the RTX flash ROM
+  ansible.builtin.script:
+    cmd: >-
+      rtx_show_config.py {{ rtx_host | quote }} {{ rtx_user | quote }} {{ rtx_backup_dir | quote }}
+      --command config-list
+    executable: python3
+  environment:
+    SSHPASS: "{{ rtx_password }}"
+  register: rtx_backup_config_list
+  changed_when: false
+  no_log: true
+  when: rtx_backup_list_configs | bool
+
+- name: Show config file list (number, date, comment)
+  ansible.builtin.debug:
+    var: rtx_backup_config_list.stdout_lines
+  when: rtx_backup_list_configs | bool
