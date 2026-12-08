@@ -5,6 +5,17 @@
   ansible.builtin.include_tasks: uninstall.yml
   when: orca_headless_action | default('install') == 'uninstall'
 
+- name: Validate install method and version
+  ansible.builtin.assert:
+    that:
+      - orca_install_method in ['deb', 'appimage']
+      - orca_install_method != 'deb' or orca_version != 'latest'
+    fail_msg: >-
+      orca_install_method は deb か appimage を指定してください。
+      deb では orca_version に固定バージョン (例: 1.4.246) が必要です。
+    quiet: true
+  when: orca_headless_action | default('install') == 'install'
+
 - name: Install and configure Orca headless
   when: orca_headless_action | default('install') == 'install'
   block:

@@ -50,7 +50,7 @@ fi
 if [[ "${ASSUME_YES}" != "true" ]]; then
   echo "This will stop and remove Orca headless runtime, including:"
   echo "  - systemd service (${SERVICE_NAME})"
-  echo "  - Install directory (${INSTALL_DIR})"
+  echo "  - Install directory (${INSTALL_DIR}) and deb package orca-ide (if installed)"
   echo "  - Helper scripts (${PAIRING_SCRIPT})"
   echo "  - System user and home directory (${ORCA_USER})"
   echo
@@ -79,6 +79,11 @@ if [[ -f "${SERVICE_FILE}" ]]; then
   rm -f "${SERVICE_FILE}"
   systemctl daemon-reload
   systemctl reset-failed "${SERVICE_NAME}" 2>/dev/null || true
+fi
+
+if dpkg -s orca-ide >/dev/null 2>&1; then
+  echo "Purging deb package orca-ide..."
+  apt-get purge -y orca-ide || true
 fi
 
 if [[ -d "${INSTALL_DIR}" ]]; then

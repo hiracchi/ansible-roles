@@ -1,20 +1,33 @@
 ---
-- name: Load OS-specific package variables
-  ansible.builtin.include_vars: "{{ item }}"
-  with_first_found:
-    - files:
-        - "{{ ansible_distribution }}-{{ ansible_distribution_version }}.yml"
-        - "{{ ansible_distribution }}-{{ ansible_distribution_major_version }}.yml"
-        - "{{ ansible_os_family }}-{{ ansible_distribution_major_version }}.yml"
-        - "{{ ansible_distribution }}.yml"
-        - "{{ ansible_os_family }}.yml"
-        - "default.yml"
-      paths:
-        - "vars"
-
-- name: Install required prerequisites and Electron dependencies
+- name: Install prerequisites for deb install
+  become: true
   ansible.builtin.apt:
-    name: "{{ orca_required_packages }}"
+    name: "{{ orca_deb_required_packages }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
+  when: orca_install_method == 'deb'
+
+- name: Install prerequisites for AppImage install
+  when: orca_install_method == 'appimage'
+  block:
+    - name: Load OS-specific package variables
+      ansible.builtin.include_vars: "{{ item }}"
+      with_first_found:
+        - files:
+            - "{{ ansible_distribution }}-{{ ansible_distribution_version }}.yml"
+            - "{{ ansible_distribution }}-{{ ansible_distribution_major_version }}.yml"
+            - "{{ ansible_os_family }}-{{ ansible_distribution_major_version }}.yml"
+            - "{{ ansible_distribution }}.yml"
+            - "{{ ansible_os_family }}.yml"
+            - "default.yml"
+          paths:
+            - "vars"
+
+    - name: Install required prerequisites and Electron dependencies
+      become: true
+      ansible.builtin.apt:
+        name: "{{ orca_required_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600

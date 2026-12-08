@@ -1,20 +1,44 @@
 ---
-- name: Ensure orca installation directory exists
-  ansible.builtin.file:
-    path: "{{ orca_install_dir }}"
-    state: directory
-    owner: root
-    group: root
-    mode: '0755'
+- name: Install Orca from deb
+  when: orca_install_method == 'deb'
+  block:
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: auto
 
-- name: Download Orca AppImage binary
-  ansible.builtin.get_url:
-    url: "{{ orca_appimage_url }}"
-    dest: "{{ orca_install_dir }}/{{ orca_bin_name }}"
-    owner: root
-    group: root
-    mode: '0755'
-  notify: Restart orca-serve
+    - name: Install Orca deb from GitHub Releases
+      become: true
+      ansible.builtin.apt:
+        deb: "{{ orca_deb_url }}"
+        state: present
+      when: >-
+        orca_deb_package_name not in ansible_facts.packages
+        or orca_version not in (ansible_facts.packages[orca_deb_package_name] | map(attribute='version') | list)
+      register: orca_deb_install
+      until: orca_deb_install is succeeded
+      retries: 3
+      delay: 10
+      notify: Restart orca-serve
+
+- name: Install Orca AppImage
+  when: orca_install_method == 'appimage'
+  block:
+    - name: Ensure orca installation directory exists
+      ansible.builtin.file:
+        path: "{{ orca_install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Download Orca AppImage binary
+      ansible.builtin.get_url:
+        url: "{{ orca_appimage_url }}"
+        dest: "{{ orca_install_dir }}/{{ orca_bin_name }}"
+        owner: root
+        group: root
+        mode: '0755'
+      notify: Restart orca-serve
 
 - name: Install orca-pairing-info helper script
   become: true

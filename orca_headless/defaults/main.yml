@@ -1,13 +1,42 @@
 ---
 # defaults file for orca_headless
 
-# Version and download settings
-orca_version: "latest"
-orca_appimage_url: "https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage"
+# Install method: "deb" (default, GitHub Releases の deb を apt で導入) or "appimage"
+orca_install_method: "deb"
 
-# Directory and binary settings
+# Version and download settings
+# deb では固定バージョンが必須 ("latest" は不可)。appimage では "latest" も指定可能。
+# apt リポジトリは提供されていないため、更新は orca_version を書き換えて再適用する。
+orca_version: "1.4.246"
+
+# deb
+orca_deb_arch: "{{ 'arm64' if ansible_facts['architecture'] in ['aarch64', 'arm64'] else 'amd64' }}"
+orca_deb_url: "https://github.com/stablyai/orca/releases/download/v{{ orca_version }}/orca-ide_{{ orca_version }}_{{ orca_deb_arch }}.deb"
+orca_deb_package_name: "orca-ide"
+# deb 導入時に別途必要なパッケージ (Electron 依存は apt が解決する)
+orca_deb_required_packages:
+  - curl
+  - file
+  - jq
+  - xvfb
+  - zlib1g-dev
+  - ca-certificates
+  - git
+
+# AppImage
+orca_appimage_url: >-
+  {{ 'https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage'
+  if orca_version == 'latest'
+  else 'https://github.com/stablyai/orca/releases/download/v' ~ orca_version ~ '/orca-linux.AppImage' }}
+
+# Directory and binary settings (AppImage のみ)
 orca_install_dir: "/opt/orca"
 orca_bin_name: "orca-linux.AppImage"
+
+# systemd unit の ExecStart に使う実行ファイル
+orca_exec_path: >-
+  {{ '/usr/bin/orca-ide' if orca_install_method == 'deb'
+  else orca_install_dir ~ '/' ~ orca_bin_name }}
 
 # User settings
 orca_user: "orca"
@@ -15,8 +44,15 @@ orca_group: "orca"
 orca_home: "/home/orca"
 orca_enable_linger: true
 
+# git の作者情報 (orca ユーザーの ~/.gitconfig に書き込む)。空なら何もしない。
+orca_git_user_name: ""
+orca_git_user_email: ""
+
 # Service settings
 orca_port: 6768
+# systemd unit の PATH。orca が起動するエージェント (Claude Code など) の導入先を含める。
+# 空文字なら Environment=PATH を出力しない (systemd の既定 PATH)。
+orca_service_path: "{{ orca_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 # Advertised pairing address (LAN IP, Tailscale IP, hostname, or full URL).
 # If empty, --pairing-address will not be passed to the command.
 orca_pairing_address: ""

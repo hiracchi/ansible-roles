@@ -11,6 +11,21 @@
 - **セッション保護 (systemd lingering)**: `loginctl enable-linger` を有効化することで、Orca のバックグラウンドターミナルデーモン（PTYセッション）が独立した systemd ユーザースコープで保護され、サービス再起動時にもプロセスが生存します。
 - **適切な終了シグナル**: `KillMode=mixed` を指定し、Orca が所有する仮想ディスプレイ（Xvfb）を正常終了させます。
 
+## インストール方式 (deb / AppImage)
+
+`orca_install_method` で選びます。**既定は `deb`** です。
+
+| | `deb` (既定) | `appimage` |
+|---|---|---|
+| 入手元 | GitHub Releases の `orca-ide_<版>_<arch>.deb` を `apt: deb:` で導入 | `orca-linux.AppImage` を `/opt/orca/` に配置 |
+| 実行ファイル | `/usr/bin/orca-ide` | `/opt/orca/orca-linux.AppImage` |
+| 依存パッケージ | apt が解決 (追加は `orca_deb_required_packages` のみ) | `vars/` の OS 別リスト (FUSE を含む) |
+| バージョン | `orca_version` で**固定必須** (`latest` 不可) | 固定または `latest` |
+
+- Orca は apt リポジトリを提供していないため、**`apt upgrade` では更新されません**。更新は `orca_version` を書き換えて再適用します。
+- `appimage` の `orca_version: "latest"` も、既存ファイルがあれば再取得しません。
+- 既存の AppImage 環境から `deb` に切り替えても、`/opt/orca/` は自動では削除されません。
+
 ## 要件
 
 - 対象 OS:
@@ -24,15 +39,22 @@
 
 | 変数名 | デフォルト値 | 説明 |
 |---|---|---|
-| `orca_version` | `"latest"` | Orca のバージョン |
-| `orca_appimage_url` | `"https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage"` | ダウンロード先 URL |
+| `orca_install_method` | `"deb"` | `deb` または `appimage` |
+| `orca_version` | `"1.4.246"` | Orca のバージョン (deb は固定必須) |
+| `orca_deb_url` | GitHub Releases の deb | deb のダウンロード先 URL (版とアーキテクチャから組み立て) |
+| `orca_deb_required_packages` | `curl`, `file`, `jq`, `xvfb`, `zlib1g-dev`, `ca-certificates`, `git` | deb 導入時の追加パッケージ |
+| `orca_appimage_url` | 版つきまたは `latest` の AppImage URL | AppImage のダウンロード先 URL |
 | `orca_install_dir` | `"/opt/orca"` | AppImage のインストール先ディレクトリ |
-| `orca_bin_name` | `"orca-linux.AppImage"` | 配置バイナリ名 |
+| `orca_bin_name` | `"orca-linux.AppImage"` | AppImage の配置名 |
+| `orca_exec_path` | 方式に応じて自動 | systemd unit の `ExecStart` に使う実行ファイル |
 | `orca_user` | `"orca"` | サービス実行システムユーザー |
 | `orca_group` | `"orca"` | サービス実行グループ |
 | `orca_home` | `"/home/orca"` | 実行ユーザーのホームディレクトリ |
 | `orca_enable_linger` | `true` | `loginctl enable-linger` を有効にするか |
+| `orca_git_user_name` | `""` | `~orca/.gitconfig` の `user.name`。空なら設定しない |
+| `orca_git_user_email` | `""` | `~orca/.gitconfig` の `user.email`。空なら設定しない |
 | `orca_port` | `6768` | WebSocket リスナーのポート番号 |
+| `orca_service_path` | `"{{ orca_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"` | unit の PATH。エージェント (Claude Code など) の導入先を含める。空なら出力しない |
 | `orca_pairing_address` | `""` | クライアントに通知するペアリング用アドレス（LAN IP / Tailscale IP / ドメイン等）。空文字の場合はオプションを渡しません |
 | `orca_service_enabled` | `true` | サービスを自動起動にするか |
 | `orca_service_state` | `"started"` | サービスの実行状態 (`started` / `stopped`) |

@@ -11,7 +11,10 @@ Type=simple
 User={{ orca_user }}
 WorkingDirectory={{ orca_home }}
 Environment=LIBGL_ALWAYS_SOFTWARE=1
-ExecStart={{ orca_install_dir }}/{{ orca_bin_name }} serve --port {{ orca_port }}{% if orca_pairing_address | default('', true) | length > 0 %} --pairing-address {{ orca_pairing_address }}{% endif %}
+{% if orca_service_path | default('', true) | length > 0 %}
+Environment="PATH={{ orca_service_path }}"
+{% endif %}
+ExecStart={{ orca_exec_path }} serve --port {{ orca_port }}{% if orca_pairing_address | default('', true) | length > 0 %} --pairing-address {{ orca_pairing_address }}{% endif %}
 
 StandardOutput=journal
 StandardError=journal

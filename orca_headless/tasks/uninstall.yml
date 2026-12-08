@@ -19,6 +19,14 @@
 - name: Flush handlers to reload systemd daemon
   ansible.builtin.meta: flush_handlers
 
+- name: Purge Orca deb package
+  become: true
+  ansible.builtin.apt:
+    name: "{{ orca_deb_package_name }}"
+    state: absent
+    purge: true
+  when: orca_install_method == 'deb'
+
 - name: Remove orca installation directory
   become: true
   ansible.builtin.file:
