@@ -1,0 +1,31 @@
+---
+# 接続情報。rtx1200_backup と同じく、inventory の jarvis-rtx1200 から読む
+rtx_target_host: jarvis-rtx1200
+rtx_host: "{{ hostvars[rtx_target_host].ansible_host }}"
+rtx_user: "{{ hostvars[rtx_target_host].ansible_user }}"
+rtx_password: "{{ hostvars[rtx_target_host].ansible_password }}"
+# administrator のパスワード。設定の変更(apply)にだけ必要。host_vars に rtx_admin_password として
+# ansible-vault で暗号化して置く
+rtx_admin_password: "{{ hostvars[rtx_target_host].rtx_admin_password | default('') }}"
+
+# false なら差分の表示だけ(ルーターに何も書き込まない)。true で実際に変更する
+rtx_apply: false
+
+# DHCP の固定割り当て。host_vars/jarvis-rtx1200.yml に書く
+#   rtx_dhcp_scope: 1
+#   rtx_dhcp_bindings:
+#     - { ip: "10.71.99.71", mac: "58:27:8c:bf:e0:fd", name: "jarvis-imac2015" }
+rtx_dhcp_scope: "{{ hostvars[rtx_target_host].rtx_dhcp_scope | default(1) }}"
+rtx_dhcp_bindings: "{{ hostvars[rtx_target_host].rtx_dhcp_bindings | default([]) }}"
+# true にすると、一覧に無い既存の割り当てを削除する。既定は削除しない
+rtx_dhcp_prune: false
+
+# 時限再起動までの秒数(1〜3600)。変更後の確認が終わる前に再起動しない長さにする
+rtx_config_timer: 600
+# 時限再起動に使う schedule at の番号。設定に既にある番号とは重ならない値にする
+rtx_config_schedule_id: 99
+# 変更後に、ここへ接続できることを確認する。確認に失敗したら、保存せず、時限再起動に戻させる。
+# クラスタのノードなどを足すと、より確かになる(例: { host: "10.71.99.101", port: 22 })
+rtx_config_verify_targets:
+  - { host: "{{ rtx_host }}", port: 22 }
+rtx_config_verify_timeout: 60

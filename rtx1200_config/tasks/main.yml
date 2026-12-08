@@ -1,0 +1,171 @@
+---
+# 既定は確認のみ(rtx_apply: false)。ルーターに何も書き込まない。
+# rtx_apply: true のときの流れ:
+#   差分を確認(0 件なら何もしない) → 変更前を保存(pre) → 時限再起動を設定 → 差分を適用
+#   → 接続を確認 → 差分 0 件を確認 → 時限再起動を取り消して save → 変更後を保存(post)
+# どこかで失敗すると save せず、時限再起動で保存済みの設定に戻る。
+# パスワードは表示しない(no_log)。スクリプトの出力は、差分の要約だけ。
+
+- name: Validate variables
+  ansible.builtin.assert:
+    that:
+      - rtx_config_timer | int >= 1
+      - rtx_config_timer | int <= 3600
+      - rtx_dhcp_scope | int >= 1
+      - rtx_dhcp_bindings is sequence
+      - rtx_dhcp_bindings is not string
+    fail_msg: "rtx_config_timer は 1〜3600、rtx_dhcp_scope は 1 以上、rtx_dhcp_bindings はリストにしてください"
+    quiet: true
+
+- name: Compare DHCP reservations with the router (read only)
+  ansible.builtin.script:
+    cmd: >-
+      rtx_dhcp.py {{ rtx_host | quote }} {{ rtx_user | quote }} --phase plan
+      --scope {{ rtx_dhcp_scope | int }}
+      {% if rtx_dhcp_prune | bool %}--prune{% endif %}
+    executable: python3
+  environment:
+    SSHPASS: "{{ rtx_password }}"
+    RTX_DHCP_BINDINGS: "{{ rtx_dhcp_bindings | to_json }}"
+  register: rtx_config_plan
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Show the plan
+  ansible.builtin.debug:
+    var: rtx_config_plan.stdout_lines
+
+- name: Stop when the plan failed
+  ansible.builtin.fail:
+    msg: "{{ rtx_config_plan.stderr_lines | default([]) }}"
+  when: rtx_config_plan.rc != 0
+
+- name: Count planned changes
+  ansible.builtin.set_fact:
+    rtx_config_changes: "{{ (rtx_config_plan.stdout_lines | select('match', '^changes: ') | list | first).split(': ')[1] | int }}"
+
+- name: Explain that nothing was changed
+  ansible.builtin.debug:
+    msg: "差分が {{ rtx_config_changes }} 件あります。確認のみのため、ルーターは変更していません(変更するには rtx_apply=true)"
+  when:
+    - rtx_config_changes | int > 0
+    - not (rtx_apply | bool)
+
+- name: Apply, verify and save
+  when:
+    - rtx_apply | bool
+    - rtx_config_changes | int > 0
+  block:
+    - name: Check that the administrator password is set
+      ansible.builtin.assert:
+        that: rtx_admin_password | length > 0
+        fail_msg: "rtx_admin_password が未設定です(host_vars/jarvis-rtx1200.yml に vault で暗号化して置く)"
+        quiet: true
+
+    - name: Save the current config before the change
+      ansible.builtin.include_role:
+        name: rtx1200_backup
+      vars:
+        rtx_backup_label: pre
+        rtx_backup_save_config: true
+        rtx_backup_list_configs: false
+
+    - name: Apply the difference (not saved yet; automatic restart is armed)
+      ansible.builtin.script:
+        cmd: >-
+          rtx_dhcp.py {{ rtx_host | quote }} {{ rtx_user | quote }} --phase apply
+          --scope {{ rtx_dhcp_scope | int }}
+          --timer {{ rtx_config_timer | int }} --schedule-id {{ rtx_config_schedule_id | int }}
+          {% if rtx_dhcp_prune | bool %}--prune{% endif %}
+        executable: python3
+      environment:
+        SSHPASS: "{{ rtx_password }}"
+        RTX_ADMIN_PASSWORD: "{{ rtx_admin_password }}"
+        RTX_DHCP_BINDINGS: "{{ rtx_dhcp_bindings | to_json }}"
+      register: rtx_config_apply
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Show the apply result
+      ansible.builtin.debug:
+        msg: "{{ rtx_config_apply.stdout_lines + rtx_config_apply.stderr_lines }}"
+
+    - name: Stop when the apply failed
+      ansible.builtin.fail:
+        msg: "適用に失敗しました(終了コード {{ rtx_config_apply.rc }})"
+      when: rtx_config_apply.rc != 0
+
+    - name: Verify that the router and key hosts are still reachable
+      ansible.builtin.wait_for:
+        host: "{{ item.host }}"
+        port: "{{ item.port }}"
+        timeout: "{{ rtx_config_verify_timeout | int }}"
+      loop: "{{ rtx_config_verify_targets }}"
+
+    - name: Compare again (must be no difference)
+      ansible.builtin.script:
+        cmd: >-
+          rtx_dhcp.py {{ rtx_host | quote }} {{ rtx_user | quote }} --phase plan
+          --scope {{ rtx_dhcp_scope | int }}
+          {% if rtx_dhcp_prune | bool %}--prune{% endif %}
+        executable: python3
+      environment:
+        SSHPASS: "{{ rtx_password }}"
+        RTX_DHCP_BINDINGS: "{{ rtx_dhcp_bindings | to_json }}"
+      register: rtx_config_replan
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Stop when differences remain
+      ansible.builtin.fail:
+        msg: "適用後も差分が残っています: {{ rtx_config_replan.stdout_lines + rtx_config_replan.stderr_lines }}"
+      when: >-
+        rtx_config_replan.rc != 0
+        or (rtx_config_replan.stdout_lines | select('match', '^changes: ') | list | first).split(': ')[1] | int != 0
+
+    - name: Cancel the automatic restart and save
+      ansible.builtin.script:
+        cmd: >-
+          rtx_dhcp.py {{ rtx_host | quote }} {{ rtx_user | quote }} --phase finalize
+          --scope {{ rtx_dhcp_scope | int }} --schedule-id {{ rtx_config_schedule_id | int }}
+        executable: python3
+      environment:
+        SSHPASS: "{{ rtx_password }}"
+        RTX_ADMIN_PASSWORD: "{{ rtx_admin_password }}"
+        RTX_DHCP_BINDINGS: "{{ rtx_dhcp_bindings | to_json }}"
+      register: rtx_config_finalize
+      changed_when: "'saved' in rtx_config_finalize.stdout"
+      failed_when: false
+      no_log: true
+
+    - name: Show the save result
+      ansible.builtin.debug:
+        msg: "{{ rtx_config_finalize.stdout_lines + rtx_config_finalize.stderr_lines }}"
+
+    - name: Stop when saving failed
+      ansible.builtin.fail:
+        msg: "時限再起動の取り消し、または save に失敗しました(終了コード {{ rtx_config_finalize.rc }})"
+      when: rtx_config_finalize.rc != 0
+
+    - name: Save the config after the change
+      ansible.builtin.include_role:
+        name: rtx1200_backup
+      vars:
+        rtx_backup_label: post
+        rtx_backup_save_config: true
+        rtx_backup_list_configs: false
+
+  rescue:
+    - name: Explain the state after the failure
+      ansible.builtin.debug:
+        msg:
+          - "途中で失敗しました。保存(save)は完了していない可能性があります。"
+          - "時限再起動が残っていれば、{{ rtx_config_timer }} 秒以内に自動で再起動して、保存済みの設定に戻ります。"
+          - "変更前の設定は、保存先のラベル pre のファイルにあります(./rtx_backup.sh list でルーター内の世代も確認できます)。"
+
+    - name: Fail the play
+      ansible.builtin.fail:
+        msg: "RTX の設定変更に失敗しました。上の説明を確認してください"
