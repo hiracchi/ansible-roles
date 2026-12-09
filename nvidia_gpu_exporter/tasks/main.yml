@@ -1,0 +1,47 @@
+---
+# 版ごとのパスに置く(以前は /tmp/nvidia_gpu_exporter が残っていると、版を上げても取得し直さなかった)
+- name: Download nvidia_gpu_exporter
+  ansible.builtin.get_url:
+    url: "https://github.com/utkuozdemir/nvidia_gpu_exporter/releases/download/v{{ nvidia_gpu_exporter_version }}/nvidia_gpu_exporter_{{ nvidia_gpu_exporter_version }}_linux_x86_64.tar.gz"
+    dest: "/tmp/nvidia_gpu_exporter_{{ nvidia_gpu_exporter_version }}_linux_x86_64.tar.gz"
+    checksum: "sha256:{{ nvidia_gpu_exporter_sha256 }}"
+    mode: '0644'
+
+- name: Create nvidia_gpu_exporter extract directory
+  ansible.builtin.file:
+    path: "/tmp/nvidia_gpu_exporter-{{ nvidia_gpu_exporter_version }}"
+    state: directory
+    mode: '0755'
+
+- name: Unarchive nvidia_gpu_exporter
+  ansible.builtin.unarchive:
+    src: "/tmp/nvidia_gpu_exporter_{{ nvidia_gpu_exporter_version }}_linux_x86_64.tar.gz"
+    dest: "/tmp/nvidia_gpu_exporter-{{ nvidia_gpu_exporter_version }}"
+    remote_src: true
+    creates: "/tmp/nvidia_gpu_exporter-{{ nvidia_gpu_exporter_version }}/nvidia_gpu_exporter"
+
+- name: Copy nvidia_gpu_exporter binary to /usr/local/bin
+  ansible.builtin.copy:
+    src: "/tmp/nvidia_gpu_exporter-{{ nvidia_gpu_exporter_version }}/nvidia_gpu_exporter"
+    dest: /usr/local/bin/nvidia_gpu_exporter
+    owner: root
+    group: root
+    mode: '0755'
+    remote_src: true
+  notify: Restart nvidia_gpu_exporter
+
+- name: Create nvidia_gpu_exporter systemd service
+  ansible.builtin.template:
+    src: nvidia_gpu_exporter.service.j2
+    dest: /etc/systemd/system/nvidia_gpu_exporter.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart nvidia_gpu_exporter
+
+- name: Ensure nvidia_gpu_exporter is enabled and started
+  ansible.builtin.systemd:
+    name: nvidia_gpu_exporter
+    enabled: true
+    state: started
+    daemon_reload: true

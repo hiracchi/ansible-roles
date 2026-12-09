@@ -1,0 +1,13 @@
+[Unit]
+Description=NVIDIA GPU Exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User={{ nvidia_gpu_exporter_user }}
+Type=simple
+ExecStart=/usr/local/bin/nvidia_gpu_exporter --web.listen-address=:{{ nvidia_gpu_exporter_port }}
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

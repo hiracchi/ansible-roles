@@ -1,0 +1,7 @@
+---
+# 1.2.1 は、新しいドライバーの nvidia-smi が返す項目名(単位に [us] を含む)で、起動時に panic する。1.3.1 以降で直っている
+nvidia_gpu_exporter_version: "1.19.0"
+# リリースの checksums.txt にある、nvidia_gpu_exporter_<版>_linux_x86_64.tar.gz の値。版を変えたら合わせて変える
+nvidia_gpu_exporter_sha256: "0aacdd51c6941d2af95b9f8439fc6f29018324dbb7182f1b9dd7f9a71fd61285"
+nvidia_gpu_exporter_port: 9835
+nvidia_gpu_exporter_user: "root"

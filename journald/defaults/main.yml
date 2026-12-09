@@ -1,0 +1,6 @@
+---
+# systemd-journald が、ジャーナルに使うディスクの上限と、保持する期間。
+# 既定は、ファイルシステムの 10%(最大 4 GB)まで増える。ログの大量出力(設定の誤りで、エラーを繰り返すなど)で、
+# 小さなルートディスクが、埋まるのを防ぐため。
+journald_system_max_use: 500M
+journald_max_retention: 1month
