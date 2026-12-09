@@ -1,3 +1,19 @@
+---
+# defaults file for docker
+
+# Set to true to enable this role
+docker_enabled: true
+
+# List of users to be added to the 'docker' group
 docker_users: []
-docker_data_root: /var/lib/docker
+
+# Docker daemon data-root directory (container/image storage path)
+docker_data_root: "/var/lib/docker"
+
+# containerd の保存先(イメージとスナップショットの保存先)。空なら既定(/var/lib/containerd。ルートディスク)のまま。
+# Docker 29 は、イメージを containerd に保存する(docker_data_root には入らない)ので、ルートが小さいホストでは、別のディスクを指定する。
+# 指定すると、既定の場所にあるデータを移してから、設定を切り替える(その間、Docker のコンテナが短時間止まる)
+docker_containerd_root: ""
+
+# HTTP や自己署名証明書のレジストリ(例: "registry.example.com:5000")。空なら設定しない
 docker_insecure_registry: ""

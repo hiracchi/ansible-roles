@@ -1,54 +1,212 @@
 ---
-#- name: install Docker on various os
-#  include_vars: "{{ item }}"
-#  with_first_found:
-#    - "docker-{{ ansible_lsb.id }}.yml"
-#    - "docker-{{ ansible_distribution }}-{{ ansible_distribution_major_version }}.yml"
-#    - "docker-{{ ansible_distribution }}.yml"
+# tasks file for docker
 
-# - include: docker-ubuntu.yml
-#   when:
-#     - ansible_distribution == "Ubuntu"
+- name: Setup Docker
+  when: docker_enabled | bool
+  block:
+    - name: Assert distribution is Debian/Ubuntu family
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == "Debian"
+        fail_msg: "This role only supports Debian/Ubuntu family hosts."
 
-# - include: docker-Raspbian.yml
-#   when:
-#     - ansible_lsb.id == "Raspbian"
+    - name: Install prerequisite packages for Docker
+      become: true
+      ansible.builtin.apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+        update_cache: true
 
-- name: install packages
-  become: yes
-  ansible.builtin.apt:
-    pkg:
-      - curl
+    - name: Download Docker official GPG key
+      become: true
+      ansible.builtin.get_url:
+        url: "https://download.docker.com/linux/ubuntu/gpg"
+        dest: "/tmp/docker-keyring.asc"
+        mode: "0644"
 
-- name: install docker
-  become: yes
-  shell: "curl -sSL https://get.docker.com | bash"
+    - name: Dearmor Docker official GPG key
+      become: true
+      ansible.builtin.command:
+        cmd: "gpg --yes --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg /tmp/docker-keyring.asc"
+        creates: "/usr/share/keyrings/docker-archive-keyring.gpg"
 
+    - name: Remove temporary Docker armored key
+      become: true
+      ansible.builtin.file:
+        path: "/tmp/docker-keyring.asc"
+        state: absent
 
-- include_tasks: docker-storage.yml
+    - name: Add Docker APT repository
+      become: true
+      ansible.builtin.copy:
+        content: |
+          deb [signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu {{ ansible_facts['distribution_release'] }} stable
+        dest: "/etc/apt/sources.list.d/docker.list"
+        owner: root
+        group: root
+        mode: "0644"
 
+    - name: Install Docker CE packages
+      become: true
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
 
-- name: Add docker users to the docker group
-  become: yes
-  user:
-    name: "{{ item }}"
-    append: yes
-    groups: docker
-    state: present
-  with_items: "{{ docker_users | default([]) }}"
+    - name: Ensure Docker daemon config directory exists
+      become: true
+      ansible.builtin.file:
+        path: "/etc/docker"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
+    - name: Ensure Docker data-root directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ docker_data_root }}"
+        state: directory
+        owner: root
+        group: root
 
-- name: remove docker/daemon.json
-  become: yes
-  ansible.builtin.file:
-    path: /etc/docker/daemon.json
-    state: absent
+    - name: Build Docker daemon config
+      ansible.builtin.set_fact:
+        docker_daemon_config: >-
+          {{ {'data-root': docker_data_root}
+          | combine({'insecure-registries': [docker_insecure_registry]}
+          if docker_insecure_registry | length > 0 else {}) }}
 
+    - name: Configure Docker daemon (data-root and insecure registries)
+      become: true
+      ansible.builtin.copy:
+        content: "{{ docker_daemon_config | to_nice_json }}\n"
+        dest: "/etc/docker/daemon.json"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Docker
 
-- name: setup insecure repositries
-  become: yes
-  template:
-    src: daemon.json.tmpl
-    dest: /etc/docker/daemon.json
-  when: docker_insecure_registry | length > 0
-  notify: restart docker server
+    - name: Move containerd root
+      when: docker_containerd_root | length > 0
+      block:
+        - name: Check the default containerd root
+          ansible.builtin.stat:
+            path: /var/lib/containerd
+          register: docker_default_containerd
+
+        - name: Check whether the data was already moved
+          ansible.builtin.stat:
+            path: "{{ docker_containerd_root }}/.migrated"
+          register: docker_containerd_migrated
+
+        # mode は指定しない(containerd が 0700 に変えるので、指定すると毎回変更になる)
+        - name: Create the new containerd root
+          become: true
+          ansible.builtin.file:
+            path: "{{ docker_containerd_root }}"
+            state: directory
+            owner: root
+            group: root
+
+        - name: Stop Docker and containerd before moving the data
+          become: true
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: stopped
+          loop:
+            - docker.socket
+            - docker.service
+            - containerd.service
+          when:
+            - docker_default_containerd.stat.exists
+            - docker_containerd_root != '/var/lib/containerd'
+            - not docker_containerd_migrated.stat.exists
+
+        # 完了の印(.migrated)を置く。途中で失敗したときは、印が無いので、やり直す
+        - name: Copy the containerd data to the new root  # noqa command-instead-of-module
+          become: true
+          ansible.builtin.shell:
+            cmd: >-
+              rsync -aH --numeric-ids /var/lib/containerd/ {{ docker_containerd_root }}/ &&
+              touch {{ docker_containerd_root }}/.migrated
+            creates: "{{ docker_containerd_root }}/.migrated"
+          when:
+            - docker_default_containerd.stat.exists
+            - docker_containerd_root != '/var/lib/containerd'
+            - not docker_containerd_migrated.stat.exists
+
+        - name: Set containerd root
+          become: true
+          ansible.builtin.lineinfile:
+            path: /etc/containerd/config.toml
+            regexp: '^root\s*='
+            line: 'root = "{{ docker_containerd_root }}"'
+            insertbefore: BOF
+          notify: Restart containerd
+
+        # 保存先のディスクがマウントされてから、containerd と Docker を起動する
+        - name: Create systemd drop-in directories
+          become: true
+          ansible.builtin.file:
+            path: "/etc/systemd/system/{{ item }}.service.d"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+          loop:
+            - containerd
+            - docker
+
+        - name: Wait for the mount of the containerd root
+          become: true
+          ansible.builtin.copy:
+            content: |
+              [Unit]
+              RequiresMountsFor={{ docker_containerd_root }}
+            dest: "/etc/systemd/system/{{ item }}.service.d/10-mounts.conf"
+            owner: root
+            group: root
+            mode: "0644"
+          loop:
+            - containerd
+            - docker
+          notify:
+            - Reload systemd
+            - Restart containerd
+
+        - name: Flush handlers to apply the containerd root
+          ansible.builtin.meta: flush_handlers
+
+        - name: Ensure containerd is started and enabled
+          become: true
+          ansible.builtin.systemd:
+            name: containerd.service
+            state: started
+            enabled: true
+
+    - name: Ensure Docker service is started and enabled
+      become: true
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add users to docker group
+      become: true
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: docker
+        append: true
+      loop: "{{ docker_users }}"
+      when: docker_users | length > 0

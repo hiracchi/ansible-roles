@@ -1,10 +1,23 @@
-- name: restart docker server
-  become: yes
-  service:
+---
+# handlers file for docker
+
+- name: Restart Docker
+  become: true
+  ansible.builtin.systemd:
     name: docker
     state: restarted
-  # systemd:
-  #  name: docker.service
-  #  state: restarted
-  #  daemon_reload: yes
-  #  enabled: yes
+
+- name: Reload systemd
+  become: true
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+# containerd を止めると Docker も止まるので、続けて Docker を起動する
+- name: Restart containerd
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - containerd.service
+    - docker.service

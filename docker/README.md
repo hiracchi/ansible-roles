@@ -1,21 +1,37 @@
-# description
+# docker Role
 
-install docker
+Ubuntu/Debian ターゲットホストに対して Docker CE (Community Edition) をインストールし、指定したユーザーを `docker` グループに追加する汎用ロールです。
 
+## 特徴
 
-# variables
+- **Debian/Ubuntu ファミリー対応**: リポジトリキーのインストールやパッケージ導入を自動化します。
+- **グループへの自動登録**: `docker_users` 変数により、一般ユーザーを非特権でDocker実行可能にする設定を簡略化します。
+- **最新版のプラグイン構成**: `docker-buildx-plugin` および `docker-compose-plugin`（`docker compose` コマンド）も標準でインストールされます。
 
-## ducker_users
+## ロール変数
 
-list for docker users
+`defaults/main.yml` で定義されている変数です。
 
-## docker_image_path:
+| 変数名 | デフォルト値 | 説明 |
+|---|---|---|
+| `docker_enabled` | `true` | ロール全体の有効・無効フラグ |
+| `docker_users` | `[]` | `docker` グループに追加したいシステムユーザーのリスト（配列） |
+| `docker_data_root` | `/var/lib/docker` | Docker のイメージ/コンテナデータ保存先（`/etc/docker/daemon.json` の `data-root`） |
+| `docker_containerd_root` | `""` | containerd の保存先。Docker 29 はイメージを containerd に置くので、ルートが小さいホストでは別ディスクを指定する。指定すると既定の場所のデータを移す（その間コンテナが短時間止まる） |
+| `docker_insecure_registry` | `""` | 安全でないレジストリ（`daemon.json` の `insecure-registries`）。空なら設定しない |
 
-path for docker storage
+## 使用例
 
-### default
+### 単体での利用例
 
+```yaml
+- name: Setup Docker hosts
+  hosts: all
+  roles:
+    - role: docker
+      vars:
+        docker_data_root: /data/docker
+        docker_users:
+          - toshi
+          - student1
 ```
-/var/lib/docker
-```
-
