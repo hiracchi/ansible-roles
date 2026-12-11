@@ -36,6 +36,8 @@ SSH_OPTIONS = [
     "-o", "HostKeyAlgorithms=+ssh-rsa",
     "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa",
     "-o", "PubkeyAuthentication=no",
+    "-o", "ControlMaster=no",
+    "-o", "ControlPath=none",
 ]
 
 # 実行を許すコマンド(読み取り専用の show 系だけ)

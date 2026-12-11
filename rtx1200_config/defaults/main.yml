@@ -21,6 +21,7 @@ rtx_dhcp_bindings: "{{ hostvars[rtx_target_host].rtx_dhcp_bindings | default([])
 rtx_dhcp_prune: false
 
 # 時限再起動までの秒数(1〜3600)。変更後の確認が終わる前に再起動しない長さにする
+# RTX1200 に「+秒」の書式は無い。現在時刻にこの秒数を足し、分に切り上げた日時で schedule at を設定する
 rtx_config_timer: 600
 # 時限再起動に使う schedule at の番号。設定に既にある番号とは重ならない値にする
 rtx_config_schedule_id: 99

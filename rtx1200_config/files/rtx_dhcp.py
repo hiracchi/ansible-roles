@@ -11,7 +11,7 @@
     RTX_DHCP_BINDINGS    望ましい固定割り当ての JSON  [{"ip","mac","name"}, ...]
 
   plan      現在の設定(show config)と比べて、差分を表示する。何も書き込まない。
-  apply     時限再起動(schedule at)を仕掛けてから、差分のコマンドを送る。
+  apply     時限再起動(schedule at <月/日> <時:分> * restart)を仕掛けてから、差分のコマンドを送る。
             保存はしない。失敗したときは、時限再起動に任せて元の設定に戻る。
   finalize  時限再起動を取り消して、設定を保存する(save)。
 
@@ -20,6 +20,7 @@
 パスワードは表示しない。設定の全文も表示しない(表示するのは差分の要約だけ)。
 """
 import argparse
+import datetime
 import ipaddress
 import json
 import os
@@ -38,6 +39,9 @@ SSH_OPTIONS = [
     "-o", "HostKeyAlgorithms=+ssh-rsa",
     "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa",
     "-o", "PubkeyAuthentication=no",
+    # ~/.ssh/config の接続共有(ControlMaster)を使わない(別の接続が相乗りして一緒に閉じるため)
+    "-o", "ControlMaster=no",
+    "-o", "ControlPath=none",
 ]
 
 PROMPT = re.compile(rb"\r?\n[>#] ?$")
@@ -200,7 +204,7 @@ class Session:
         return out
 
     def send(self, command, timeout=20, until=PROMPT):
-        self.proc.stdin.write(command.encode() + b"\r\n")
+        self.proc.stdin.write(command.encode() + b"\r")
         self.proc.stdin.flush()
         return self.clean(self.read(until, timeout), command)
 
@@ -220,11 +224,11 @@ class Session:
         if not password:
             raise ConfigError("RTX_ADMIN_PASSWORD が設定されていません(administrator の"
                               "パスワードが必要です)")
-        self.proc.stdin.write(b"administrator\r\n")
+        self.proc.stdin.write(b"administrator\r")
         self.proc.stdin.flush()
         raw = self.read(re.compile(PASSWORD_PROMPT.pattern + b"|" + PROMPT.pattern), 10)
         if PASSWORD_PROMPT.search(raw):
-            self.proc.stdin.write(password.encode() + b"\r\n")
+            self.proc.stdin.write(password.encode() + b"\r")
             self.proc.stdin.flush()
             raw = self.read(PROMPT, 10)
         if not re.search(rb"\n# ?$", raw):
@@ -232,12 +236,29 @@ class Session:
 
     def close(self):
         try:
-            self.proc.stdin.write(b"exit\r\n")
+            self.proc.stdin.write(b"exit\r")
             self.proc.stdin.flush()
             self.read(re.compile(rb"$^"), 2)
         except OSError:
             pass
         self.proc.kill()
+
+
+def router_now(session):
+    """ルーターの現在時刻(show environment の Current time)。"""
+    for line in session.send("show environment"):
+        m = re.search(r"Current time: (\d{4})/(\d\d)/(\d\d) (\d\d):(\d\d):(\d\d)", line)
+        if m:
+            return datetime.datetime(*map(int, m.groups()))
+    raise ConfigError("ルーターの現在時刻を取得できませんでした")
+
+
+def restart_stamp(now, seconds):
+    """schedule at の「月/日 時:分」。RTX1200 に「+秒」の書式は無いので、分に切り上げる。"""
+    t = now + datetime.timedelta(seconds=seconds)
+    if t.second or t.microsecond:
+        t = t.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
+    return "%d/%d %d:%02d" % (t.month, t.day, t.hour, t.minute)
 
 
 def fetch_config(session):
@@ -291,17 +312,19 @@ def phase_apply(session_factory, args, raw_desired, admin_password):
         commands = build_commands(diff, args.scope)
         session.become_admin(admin_password)
 
-        out = session.send("schedule at %d +%d * restart" % (args.schedule_id, args.timer))
+        stamp = restart_stamp(router_now(session), args.timer)
+        out = session.send("schedule at %d %s * restart" % (args.schedule_id, stamp))
         if looks_like_error(out):
             raise ConfigError("時限再起動を設定できませんでした: %s" % " / ".join(out[:2]))
-        print("timer: %d 秒後に自動で再起動します(finalize で取り消し)" % args.timer)
+        print("timer: %s に自動で再起動します(約 %d 秒後。finalize で取り消し)"
+              % (stamp, args.timer))
 
         for command in commands:
             out = session.send(command)
             if looks_like_error(out):
                 print("error: %s -> %s" % (command, " / ".join(out[:2])), file=sys.stderr)
-                raise ApplyError("コマンドが失敗しました。保存はしていません。%d 秒後に"
-                                 "自動で再起動して、保存済みの設定に戻ります" % args.timer)
+                raise ApplyError("コマンドが失敗しました。保存はしていません。%s に"
+                                 "自動で再起動して、保存済みの設定に戻ります" % stamp)
         print("applied: %d コマンド(保存はまだです)" % len(commands))
         return 0
     finally:
