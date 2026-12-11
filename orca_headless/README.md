@@ -47,6 +47,7 @@
 | `orca_install_dir` | `"/opt/orca"` | AppImage のインストール先ディレクトリ |
 | `orca_bin_name` | `"orca-linux.AppImage"` | AppImage の配置名 |
 | `orca_exec_path` | 方式に応じて自動 | systemd unit の `ExecStart` に使う実行ファイル |
+| `orca_manage_user` | `true` | `false` で、既存のユーザーを使う（ユーザーとグループを作らない。アンインストールでも消さない） |
 | `orca_user` | `"orca"` | サービス実行システムユーザー |
 | `orca_group` | `"orca"` | サービス実行グループ |
 | `orca_home` | `"/home/orca"` | 実行ユーザーのホームディレクトリ |

@@ -43,6 +43,7 @@
     - /usr/local/bin/orca-uninstall
 
 - name: Disable lingering for orca user
+  when: orca_manage_user | bool
   become: true
   ansible.builtin.command:
     cmd: "loginctl disable-linger {{ orca_user }}"
@@ -50,6 +51,7 @@
   changed_when: false
 
 - name: Kill remaining processes of orca user
+  when: orca_manage_user | bool
   become: true
   ansible.builtin.command:
     cmd: "pkill -u {{ orca_user }}"
@@ -57,6 +59,7 @@
   changed_when: false
 
 - name: Remove orca user
+  when: orca_manage_user | bool
   become: true
   ansible.builtin.user:
     name: "{{ orca_user }}"
@@ -65,6 +68,7 @@
   failed_when: false
 
 - name: Remove orca group
+  when: orca_manage_user | bool
   become: true
   ansible.builtin.group:
     name: "{{ orca_group }}"

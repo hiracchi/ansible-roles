@@ -1,11 +1,13 @@
 ---
 - name: Create orca group
+  when: orca_manage_user | bool
   ansible.builtin.group:
     name: "{{ orca_group }}"
     state: present
     system: true
 
 - name: Create orca system user
+  when: orca_manage_user | bool
   ansible.builtin.user:
     name: "{{ orca_user }}"
     group: "{{ orca_group }}"
@@ -14,6 +16,12 @@
     create_home: true
     system: true
     state: present
+
+- name: Check that the existing user exists
+  when: not (orca_manage_user | bool)
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ orca_user }}"
 
 - name: Check if lingering is enabled for orca user
   ansible.builtin.stat:

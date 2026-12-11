@@ -39,6 +39,10 @@ orca_exec_path: >-
   else orca_install_dir ~ '/' ~ orca_bin_name }}
 
 # User settings
+# false にすると、既存のユーザー(例: 自分の通常のアカウント)でサービスを動かす。
+# ユーザーとグループを作らず(シェルやグループも変えない)、アンインストールでもユーザーを消さず、プロセスも止めない。
+# その場合、orca_user、orca_group、orca_home は、既存のユーザーに合わせること
+orca_manage_user: true
 orca_user: "orca"
 orca_group: "orca"
 orca_home: "/home/orca"
