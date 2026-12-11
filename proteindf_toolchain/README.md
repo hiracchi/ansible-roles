@@ -12,6 +12,7 @@ ProteinDF などの計算化学プログラムを、ビルドして動かすた�
 | コンパイラ       | build-essential、gfortran、cmake、pkg-config                                                  |
 | MPI              | OpenMPI(`mpirun` と、Slurm の `srun --mpi=pmix` のどちらでも使える)                          |
 | 数値ライブラリ   | BLAS、LAPACK、ScaLAPACK(OpenMPI 版)、Eigen、HDF5(OpenMPI 版)、ViennaCL                       |
+| 開発ツール       | clang、llvm、flex、bison、git-lfs、rust-all、python3-matplotlib                              |
 | Python           | Python 3.14(apt)、uv(GitHub のリリースを `/opt/uv/<版>` に展開し、`/usr/local/bin` にリンク) |
 | LibCint          | Ubuntu のパッケージが無いので、ソースから `/usr/local` にビルドして入れる                    |
 

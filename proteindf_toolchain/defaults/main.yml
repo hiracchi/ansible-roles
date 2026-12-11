@@ -19,6 +19,14 @@ proteindf_toolchain_packages:
   - python3.14
   - python3.14-venv
   - python3.14-dev
+  # 以前の ubuntu_dev と matplotlib の依存ロールで入ったもの。研究で使うので、残す
+  - clang
+  - llvm
+  - flex
+  - bison
+  - git-lfs
+  - rust-all
+  - python3-matplotlib
 
 # uv(Python のパッケージ管理)。GitHub のリリースの tar.gz を /opt/uv/<版> に展開し、/usr/local/bin にリンクする
 proteindf_toolchain_uv_enabled: true
