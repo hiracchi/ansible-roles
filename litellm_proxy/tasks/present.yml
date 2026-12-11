@@ -10,17 +10,22 @@
       litellm_proxy_models、litellm_proxy_master_key、litellm_proxy_salt_key、
       litellm_proxy_db_password を指定してください(秘密情報は Vault で暗号化して渡す)
 
-- name: Create LiteLLM proxy directories
+- name: Create LiteLLM proxy directory
   become: true
   ansible.builtin.file:
-    path: "{{ item.path }}"
+    path: "{{ litellm_proxy_dir }}"
     state: directory
     owner: root
     group: root
-    mode: "{{ item.mode }}"
-  loop:
-    - { path: "{{ litellm_proxy_dir }}", mode: "0750" }
-    - { path: "{{ litellm_proxy_data_dir }}", mode: "0755" }
+    mode: "0750"
+
+# PostgreSQL のコンテナが、初回の起動で所有者と権限(postgres:700)を設定する。
+# ここで owner と mode を指定すると、適用のたびに root:755 に戻して、DB が書けなくなるおそれがある
+- name: Create LiteLLM proxy data directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ litellm_proxy_data_dir }}"
+    state: directory
 
 # 秘密情報を含むので、root だけが読める
 - name: Deploy LiteLLM proxy environment file
