@@ -3,13 +3,14 @@
 
 使い方:
   rtx_show_config.py <ホスト> <ユーザー> <保存先ディレクトリ>
-      [--command config|config-list] [--label LABEL] [--keep N]
+      [--command config|config-list|environment] [--label LABEL] [--keep N]
 
   config       show config を取得し、保存先に 0600 で書き出す(既定)。
                直前の保存と同じ内容で --label が無ければ保存しない。
                内容が違えば差分(秘密を含みうる行は伏せる)を表示する。
                保存後、新しい順に --keep 件を残して古いものを削除する。
   config-list  show config list を取得して表示する。保存はしない。
+  environment  show environment(ファームウェアの版など)を取得して表示する。保存はしない。
                ルーター内の設定ファイル番号・日時・コメントの一覧。
 
 パスワードは環境変数 SSHPASS から sshpass -e で渡す(引数・表示には出さない)。
@@ -41,6 +42,7 @@ SSH_OPTIONS = [
 COMMANDS = {
     "config": "show config",
     "config-list": "show config list",
+    "environment": "show environment",
 }
 
 # 差分表示で行ごと伏せる語(パスワード・鍵・コミュニティ名・認証情報など)
@@ -174,9 +176,9 @@ def do_config(args):
     return 0
 
 
-def do_config_list(args):
-    lines = clean(fetch(args.host, args.user, COMMANDS["config-list"]),
-                  COMMANDS["config-list"])
+def do_show(args):
+    command = COMMANDS[args.command]
+    lines = clean(fetch(args.host, args.user, command), command)
     if looks_failed(lines, 2):
         print("取得に失敗しました(応答の行数: %d)" % len(lines), file=sys.stderr)
         return 1
@@ -206,8 +208,8 @@ def main():
     if "SSHPASS" not in os.environ:
         print("SSHPASS が設定されていません", file=sys.stderr)
         return 2
-    if args.command == "config-list":
-        return do_config_list(args)
+    if args.command in ("config-list", "environment"):
+        return do_show(args)
     return do_config(args)
 
 

@@ -53,3 +53,21 @@
   ansible.builtin.debug:
     var: rtx_backup_config_list.stdout_lines
   when: rtx_backup_list_configs | bool
+
+- name: Show firmware and environment information
+  ansible.builtin.script:
+    cmd: >-
+      rtx_show_config.py {{ rtx_host | quote }} {{ rtx_user | quote }} {{ rtx_backup_dir | quote }}
+      --command environment
+    executable: python3
+  environment:
+    SSHPASS: "{{ rtx_password }}"
+  register: rtx_backup_environment
+  changed_when: false
+  no_log: true
+  when: rtx_backup_show_environment | bool
+
+- name: Show environment information (firmware revision etc.)
+  ansible.builtin.debug:
+    var: rtx_backup_environment.stdout_lines
+  when: rtx_backup_show_environment | bool

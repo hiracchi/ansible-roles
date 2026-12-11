@@ -15,3 +15,4 @@ rtx_target_host: jarvis-rtx1200
 rtx_host: "{{ hostvars[rtx_target_host].ansible_host }}"
 rtx_user: "{{ hostvars[rtx_target_host].ansible_user }}"
 rtx_password: "{{ hostvars[rtx_target_host].ansible_password }}"
+rtx_backup_show_environment: false
