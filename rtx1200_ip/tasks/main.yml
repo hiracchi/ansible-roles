@@ -7,7 +7,7 @@
       - rtx_ip_community | length > 0
     fail_msg: >-
       rtx_snmp_community が未設定です。
-      ansible-jarvis の host_vars/jarvis-rtx1200.yml に ansible-vault で暗号化して設定してください。
+      ansible-jarvis の host_vars/jarvis-rtx1200.yml に設定してください(秘密にするなら ansible-vault で暗号化)。
     quiet: true
 
 - name: Get IP addresses per ifIndex via SNMP
