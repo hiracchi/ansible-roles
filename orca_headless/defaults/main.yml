@@ -22,6 +22,8 @@ orca_deb_required_packages:
   - zlib1g-dev
   - ca-certificates
   - git
+  # orca-pairing-info --qr で、スマホ向けのペアリング QR コードを表示するため
+  - qrencode
 
 # AppImage
 orca_appimage_url: >-

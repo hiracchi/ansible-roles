@@ -42,7 +42,7 @@
 | `orca_install_method` | `"deb"` | `deb` または `appimage` |
 | `orca_version` | `"1.4.246"` | Orca のバージョン (deb は固定必須) |
 | `orca_deb_url` | GitHub Releases の deb | deb のダウンロード先 URL (版とアーキテクチャから組み立て) |
-| `orca_deb_required_packages` | `curl`, `file`, `jq`, `xvfb`, `zlib1g-dev`, `ca-certificates`, `git` | deb 導入時の追加パッケージ |
+| `orca_deb_required_packages` | `curl`, `file`, `jq`, `xvfb`, `zlib1g-dev`, `ca-certificates`, `git`, `qrencode` | deb 導入時の追加パッケージ |
 | `orca_appimage_url` | 版つきまたは `latest` の AppImage URL | AppImage のダウンロード先 URL |
 | `orca_install_dir` | `"/opt/orca"` | AppImage のインストール先ディレクトリ |
 | `orca_bin_name` | `"orca-linux.AppImage"` | AppImage の配置名 |
