@@ -20,6 +20,8 @@ model_list:
 router_settings:
   routing_strategy: {{ litellm_proxy_routing_strategy }}
   num_retries: {{ litellm_proxy_num_retries }}
+  allowed_fails: {{ litellm_proxy_allowed_fails }}
+  cooldown_time: {{ litellm_proxy_cooldown_time }}
   timeout: {{ litellm_proxy_request_timeout }}
 
 litellm_settings:

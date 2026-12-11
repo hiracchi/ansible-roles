@@ -31,6 +31,8 @@ OpenAI 互換と Anthropic 互換の API の前段に置いて、人ごとの AP
 | `litellm_proxy_db_password`              | `""`                                | PostgreSQL のパスワード(必須)                                                |
 | `litellm_proxy_models`                   | `[]`                                | 転送先の一覧(必須)。`model_name`、`api_base`、`api_key`、`max_parallel_requests` |
 | `litellm_proxy_routing_strategy`         | `least-busy`                        | 振り分けの方式                                                               |
+| `litellm_proxy_num_retries`              | `4`                                 | 失敗したときの再試行の回数                                                   |
+| `litellm_proxy_allowed_fails` / `litellm_proxy_cooldown_time` | `1` / `30`     | 失敗した転送先を、この回数で、この秒数だけ振り分けから外す                   |
 | `litellm_proxy_store_prompts`            | `false`                             | `true` でプロンプトと応答の中身も保存する                                    |
 
 ## 使い方

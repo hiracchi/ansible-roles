@@ -34,7 +34,11 @@ litellm_proxy_models: []
 
 # 振り分けの方式(least-busy: 空いている方へ)と、失敗したときの再試行回数、1 リクエストの待ち時間(秒)
 litellm_proxy_routing_strategy: least-busy
-litellm_proxy_num_retries: 2
+litellm_proxy_num_retries: 4
+# 何回失敗した転送先を、一定時間(cooldown_time、秒)振り分けから外すか。
+# 片方の転送先が止まったとき、再試行が続けて止まった側に当たるのを減らす
+litellm_proxy_allowed_fails: 1
+litellm_proxy_cooldown_time: 30
 litellm_proxy_request_timeout: 900
 
 # 1 トークンあたりの単価(任意の単位)。自前のモデルには単価がなく、利用額が 0 のままで予算の上限が効かないので、
