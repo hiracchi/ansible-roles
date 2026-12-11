@@ -1,4 +1,4 @@
-# proteindf_dev
+# proteindf_toolchain
 
 ProteinDF などの計算化学プログラムを、ビルドして動かすための道具を入れるロールです。
 コンパイラ、MPI、数値ライブラリ、uv を入れます。ProteinDF 自体のビルドと、結果の置き場所は扱いません。
@@ -21,12 +21,12 @@ MPI のライブラリは、実行する側のノードにも必要なので、�
 
 | 変数                              | 既定値                                | 説明                              |
 | :-------------------------------- | :------------------------------------ | :-------------------------------- |
-| `proteindf_dev_packages`          | (上の表の apt パッケージ)             | apt で入れるパッケージ            |
-| `proteindf_dev_uv_enabled`        | `true`                                | uv を入れる                       |
-| `proteindf_dev_uv_version`        | `0.13.14`                             | uv の版(`..._sha256` も合わせる)  |
-| `proteindf_dev_libcint_enabled`   | `true`                                | LibCint をビルドして入れる        |
-| `proteindf_dev_libcint_version`   | `6.2.1`                               | LibCint の版(`..._sha256` も合わせる) |
-| `proteindf_dev_libcint_prefix`    | `/usr/local`                          | LibCint のインストール先          |
+| `proteindf_toolchain_packages`          | (上の表の apt パッケージ)             | apt で入れるパッケージ            |
+| `proteindf_toolchain_uv_enabled`        | `true`                                | uv を入れる                       |
+| `proteindf_toolchain_uv_version`        | `0.13.14`                             | uv の版(`..._sha256` も合わせる)  |
+| `proteindf_toolchain_libcint_enabled`   | `true`                                | LibCint をビルドして入れる        |
+| `proteindf_toolchain_libcint_version`   | `6.2.1`                               | LibCint の版(`..._sha256` も合わせる) |
+| `proteindf_toolchain_libcint_prefix`    | `/usr/local`                          | LibCint のインストール先          |
 
 版を上げるときは、`..._sha256` も新しいアーカイブの値に変えます。LibCint は、版ごとの印(`<prefix>/lib/.libcint-<版>.installed`)があれば、ビルドをやり直しません。
 
@@ -36,5 +36,5 @@ MPI のライブラリは、実行する側のノードにも必要なので、�
 - name: Setup development tools
   hosts: all
   roles:
-    - proteindf_dev
+    - proteindf_toolchain
 ```

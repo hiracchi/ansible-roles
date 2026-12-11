@@ -3,7 +3,7 @@
 # ProteinDF 自体のビルドと、結果の置き場所は扱わない。
 
 # apt で入れるパッケージ
-proteindf_dev_packages:
+proteindf_toolchain_packages:
   - build-essential
   - gfortran
   - cmake
@@ -21,12 +21,12 @@ proteindf_dev_packages:
   - python3.14-dev
 
 # uv(Python のパッケージ管理)。GitHub のリリースの tar.gz を /opt/uv/<版> に展開し、/usr/local/bin にリンクする
-proteindf_dev_uv_enabled: true
-proteindf_dev_uv_version: "0.13.14"
-proteindf_dev_uv_sha256: "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"
+proteindf_toolchain_uv_enabled: true
+proteindf_toolchain_uv_version: "0.13.14"
+proteindf_toolchain_uv_sha256: "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"
 
 # LibCint(積分ライブラリ)。Ubuntu のパッケージが無いので、ソースから /usr/local にビルドして入れる
-proteindf_dev_libcint_enabled: true
-proteindf_dev_libcint_version: "6.2.1"
-proteindf_dev_libcint_sha256: "726241d9be6fdaf959707a64b923b54b29e1a50f572ab476cac38396a7c730c9"
-proteindf_dev_libcint_prefix: /usr/local
+proteindf_toolchain_libcint_enabled: true
+proteindf_toolchain_libcint_version: "6.2.1"
+proteindf_toolchain_libcint_sha256: "726241d9be6fdaf959707a64b923b54b29e1a50f572ab476cac38396a7c730c9"
+proteindf_toolchain_libcint_prefix: /usr/local

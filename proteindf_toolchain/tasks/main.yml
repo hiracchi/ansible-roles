@@ -1,0 +1,97 @@
+---
+- name: Assert distribution is Debian/Ubuntu family
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "This role only supports Debian/Ubuntu family hosts."
+
+- name: Install development packages
+  become: true
+  ansible.builtin.apt:
+    name: "{{ proteindf_toolchain_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# ---------------------------------------------------------------------
+# uv
+# ---------------------------------------------------------------------
+- name: Install uv
+  when: proteindf_toolchain_uv_enabled | bool
+  block:
+    - name: Download uv
+      become: true
+      ansible.builtin.get_url:
+        url: "https://github.com/astral-sh/uv/releases/download/{{ proteindf_toolchain_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz"
+        dest: "/var/cache/uv-{{ proteindf_toolchain_uv_version }}.tar.gz"
+        checksum: "sha256:{{ proteindf_toolchain_uv_sha256 }}"
+        mode: "0644"
+
+    - name: Create the uv directory
+      become: true
+      ansible.builtin.file:
+        path: "/opt/uv/{{ proteindf_toolchain_uv_version }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Extract uv
+      become: true
+      ansible.builtin.unarchive:
+        src: "/var/cache/uv-{{ proteindf_toolchain_uv_version }}.tar.gz"
+        dest: "/opt/uv/{{ proteindf_toolchain_uv_version }}"
+        remote_src: true
+        extra_opts: ["--strip-components=1"]
+        creates: "/opt/uv/{{ proteindf_toolchain_uv_version }}/uv"
+
+    - name: Link uv and uvx
+      become: true
+      ansible.builtin.file:
+        src: "/opt/uv/{{ proteindf_toolchain_uv_version }}/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        state: link
+        # 手で入れた uv が /usr/local/bin にあっても、このロールの版に置き換える
+        force: true
+      loop:
+        - uv
+        - uvx
+
+# ---------------------------------------------------------------------
+# LibCint(ソースからビルド)
+# ---------------------------------------------------------------------
+- name: Build and install LibCint
+  when: proteindf_toolchain_libcint_enabled | bool
+  block:
+    - name: Download LibCint
+      become: true
+      ansible.builtin.get_url:
+        url: "https://github.com/sunqm/libcint/archive/refs/tags/v{{ proteindf_toolchain_libcint_version }}.tar.gz"
+        dest: "/var/cache/libcint-{{ proteindf_toolchain_libcint_version }}.tar.gz"
+        checksum: "sha256:{{ proteindf_toolchain_libcint_sha256 }}"
+        mode: "0644"
+
+    - name: Extract LibCint
+      become: true
+      ansible.builtin.unarchive:
+        src: "/var/cache/libcint-{{ proteindf_toolchain_libcint_version }}.tar.gz"
+        dest: /usr/local/src
+        remote_src: true
+        creates: "/usr/local/src/libcint-{{ proteindf_toolchain_libcint_version }}/CMakeLists.txt"
+
+    # 版ごとの印(.installed-<版>)を、インストール先に置く。印があれば、ビルドをやり直さない
+    - name: Configure, build and install LibCint
+      become: true
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          cd /usr/local/src/libcint-{{ proteindf_toolchain_libcint_version }}
+          rm -rf build
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX={{ proteindf_toolchain_libcint_prefix }} \
+            -DBUILD_SHARED_LIBS=ON -DWITH_FORTRAN=OFF -DWITH_CINT2_INTERFACE=OFF -DENABLE_TEST=OFF
+          cmake --build build -j "$(nproc)"
+          cmake --install build
+          ldconfig
+          touch {{ proteindf_toolchain_libcint_prefix }}/lib/.libcint-{{ proteindf_toolchain_libcint_version }}.installed
+        executable: /bin/bash
+        creates: "{{ proteindf_toolchain_libcint_prefix }}/lib/.libcint-{{ proteindf_toolchain_libcint_version }}.installed"
