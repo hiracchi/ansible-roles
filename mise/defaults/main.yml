@@ -1,0 +1,12 @@
+---
+# mise(ツールのバージョン管理)。
+# GitHub のリリースの tar.gz を /opt/mise/<版> に展開し、/usr/local/bin/mise にリンクする。
+mise_version: "v2026.12.6"
+mise_sha256: "073b574ef96a105ce36b0a7cfd714f5f2030b4da6639a5189e08cf95d32377a8"
+
+# ツールの保存先(MISE_DATA_DIR)。空なら、各ユーザーの既定(~/.local/share/mise)を使う。
+# 複数のノードで同じ版を使うときは、NFS の共有場所を指定する(取得は 1 台のノードだけで行う)。
+mise_data_dir: ""
+
+# mise_data_dir が空でないとき、/etc/profile.d/mise.sh に MISE_DATA_DIR を書く
+mise_profile_enabled: true

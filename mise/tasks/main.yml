@@ -1,0 +1,56 @@
+---
+- name: Download mise
+  become: true
+  ansible.builtin.get_url:
+    url: "https://github.com/jdx/mise/releases/download/{{ mise_version }}/mise-{{ mise_version }}-linux-x64.tar.gz"
+    dest: "/var/cache/mise-{{ mise_version }}.tar.gz"
+    checksum: "sha256:{{ mise_sha256 }}"
+    mode: "0644"
+
+- name: Create the mise directory
+  become: true
+  ansible.builtin.file:
+    path: "/opt/mise/{{ mise_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Extract mise
+  become: true
+  ansible.builtin.unarchive:
+    src: "/var/cache/mise-{{ mise_version }}.tar.gz"
+    dest: "/opt/mise/{{ mise_version }}"
+    remote_src: true
+    extra_opts: ["--strip-components=1"]
+    creates: "/opt/mise/{{ mise_version }}/bin/mise"
+
+- name: Link mise
+  become: true
+  ansible.builtin.file:
+    src: "/opt/mise/{{ mise_version }}/bin/mise"
+    dest: /usr/local/bin/mise
+    state: link
+    # 手で入れた mise が /usr/local/bin にあっても、このロールの版に置き換える
+    force: true
+
+- name: Set MISE_DATA_DIR for all users
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/profile.d/mise.sh
+    content: |
+      # Managed by Ansible (mise role)
+      export MISE_DATA_DIR="{{ mise_data_dir }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - mise_profile_enabled | bool
+    - mise_data_dir | length > 0
+
+- name: Remove the MISE_DATA_DIR setting when unused
+  become: true
+  ansible.builtin.file:
+    path: /etc/profile.d/mise.sh
+    state: absent
+  when: (mise_data_dir | length == 0) or not (mise_profile_enabled | bool)
