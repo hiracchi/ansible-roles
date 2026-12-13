@@ -1,0 +1,23 @@
+---
+- name: Build and install AmberTools
+  ansible.builtin.include_tasks: build.yml
+  when: ambertools_build | bool
+
+- name: Load amber.sh in login shells
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/profile.d/ambertools.sh
+    content: |
+      # Ansible で管理している。AmberTools の環境(AMBERHOME、PATH など)を読み込む。
+      [ -f "{{ ambertools_prefix }}/amber.sh" ] && . "{{ ambertools_prefix }}/amber.sh"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ambertools_profile_enabled | bool
+
+- name: Remove the profile file when unused
+  become: true
+  ansible.builtin.file:
+    path: /etc/profile.d/ambertools.sh
+    state: absent
+  when: not (ambertools_profile_enabled | bool)

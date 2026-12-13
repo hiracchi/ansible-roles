@@ -1,0 +1,79 @@
+---
+- name: Check required variables
+  ansible.builtin.assert:
+    that:
+      - ambertools_tarball | length > 0
+      - ambertools_user | length > 0
+    fail_msg: "ambertools_tarball と ambertools_user を指定してください"
+
+- name: Install build dependencies
+  become: true
+  ansible.builtin.apt:
+    name:
+      - acl  # 一般ユーザーに become するときに必要(setfacl)
+      - build-essential
+      - gfortran
+      - cmake
+      - flex
+      - bison
+      - patch
+      - bc
+      - wget
+      - zlib1g-dev
+      - libbz2-dev
+      - xorg-dev
+    state: present
+
+- name: Create the build directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ ambertools_build_dir }}"
+    state: directory
+    owner: "{{ ambertools_user }}"
+    mode: "0755"
+
+- name: Check whether AmberTools is already installed
+  ansible.builtin.stat:
+    path: "{{ ambertools_prefix }}/amber.sh"
+  register: ambertools_installed
+
+- name: Build and install
+  when: not ambertools_installed.stat.exists
+  become: true
+  become_user: "{{ ambertools_user }}"
+  block:
+    - name: Copy the source tarball to the build directory
+      ansible.builtin.copy:
+        src: "{{ ambertools_tarball }}"
+        dest: "{{ ambertools_build_dir }}/ambertools{{ ambertools_version }}.tar.bz2"
+        remote_src: true
+        mode: "0644"
+
+    - name: Extract the source
+      ansible.builtin.unarchive:
+        src: "{{ ambertools_build_dir }}/ambertools{{ ambertools_version }}.tar.bz2"
+        dest: "{{ ambertools_build_dir }}"
+        remote_src: true
+        creates: "{{ ambertools_build_dir }}/ambertools{{ ambertools_version }}_src/CMakeLists.txt"
+
+    - name: Create the install directory
+      ansible.builtin.file:
+        path: "{{ ambertools_prefix }}"
+        state: directory
+        mode: "0755"
+
+    - name: Configure, build and install
+      ansible.builtin.shell: |
+        set -eu
+        unset PYTHONPATH
+        mkdir -p build && cd build
+        cmake .. -Wno-dev -DCMAKE_INSTALL_PREFIX={{ ambertools_prefix }} {{ ambertools_cmake_options | join(' ') }} 2>&1 | tee cmake.log
+        make -j {{ ambertools_jobs if ambertools_jobs | int > 0 else ansible_processor_vcpus }} 2>&1 | tee make.log
+        make install 2>&1 | tee install.log
+      args:
+        chdir: "{{ ambertools_build_dir }}/ambertools{{ ambertools_version }}_src"
+        executable: /bin/bash
+        creates: "{{ ambertools_prefix }}/amber.sh"
+      # 数十分から数時間かかる。接続が切れても続くよう、非同期で実行して待つ
+      async: 21600
+      poll: 60

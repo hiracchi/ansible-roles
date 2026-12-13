@@ -1,0 +1,36 @@
+---
+# AmberTools をソースからビルドして、共有の場所(NFS)に入れる。
+# ビルドは ambertools_build: true のホストだけで行う。ほかのホストは、環境の設定(profile.d)だけ。
+
+ambertools_version: "26"
+
+# ソースの tar.bz2(ambermd.org から手でダウンロードしたもの)。ビルドするホストから見える場所に置く。
+# ビルドのとき、ambertools_build_dir にコピーして使う(元のファイルは、読むだけ)。
+ambertools_tarball: ""
+
+# 入れる場所(全ノードから見える NFS)。amber.sh は、この直下に作られる。
+ambertools_prefix: "/mnt/nfs1/amber/ambertools{{ ambertools_version }}"
+
+# ビルドの作業場所(ビルドするホストのローカルのディスク。数 GB 使う)
+ambertools_build_dir: "/var/tmp/ambertools-build"
+
+# ビルドと、prefix への書き込みを行うユーザー(NFS に書ける人)
+ambertools_user: ""
+
+# true のホストだけが、ビルドして入れる
+ambertools_build: false
+
+# ビルドの並列数(0 なら、CPU の数)
+ambertools_jobs: 0
+
+# 並列化の設定。OpenMP だけにする(MPI と CUDA は、使わない)
+ambertools_cmake_options:
+  - -DCOMPILER=GNU
+  - -DMPI=FALSE
+  - -DOPENMP=TRUE
+  - -DCUDA=FALSE
+  - -DINSTALL_TESTS=FALSE
+  - -DDOWNLOAD_MINICONDA=TRUE
+
+# true なら、全ユーザーのログインシェルで amber.sh を読み込む(/etc/profile.d/ambertools.sh)
+ambertools_profile_enabled: true
