@@ -32,5 +32,14 @@ ambertools_cmake_options:
   - -DINSTALL_TESTS=FALSE
   - -DDOWNLOAD_MINICONDA=TRUE
 
-# true なら、全ユーザーのログインシェルで amber.sh を読み込む(/etc/profile.d/ambertools.sh)
-ambertools_profile_enabled: true
+# Environment Modules のモジュールファイル(module load ambertools)を置く
+ambertools_setup_modulefile: true
+ambertools_modulefile_dir: "/usr/share/modules/modulefiles"
+ambertools_module_name: "ambertools"
+ambertools_module_version: "{{ ambertools_version }}"
+# amber.sh が PYTHONPATH に入れる場所(prefix からの相対。同梱の Python の版に合わせる)
+ambertools_python_site_packages: "lib/python3.12/site-packages"
+
+# true なら、全ユーザーのログインシェルで amber.sh を読み込む(/etc/profile.d/ambertools.sh)。
+# module load と併用すると、PATH が重なるので、既定では使わない
+ambertools_profile_enabled: false

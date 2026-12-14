@@ -30,11 +30,16 @@ AmberTools を、ソースから 1 回だけビルドして、共有の場所（
 | `ambertools_build` | `false` | `true` のホストだけが、ビルドする |
 | `ambertools_jobs` | `0` | `make -j` の数。0 なら、CPU の数 |
 | `ambertools_cmake_options` | OpenMP のみ | cmake の引数。MPI は `-DMPI=TRUE` に変える |
-| `ambertools_profile_enabled` | `true` | ログインシェルで `amber.sh` を読み込む |
+| `ambertools_setup_modulefile` | `true` | Environment Modules のモジュールファイルを置く（`module load ambertools`） |
+| `ambertools_modulefile_dir` | `/usr/share/modules/modulefiles` | モジュールファイルの置き場 |
+| `ambertools_module_name` / `ambertools_module_version` | `ambertools` / 版 | モジュールの名前と版（`default` のリンクも作る） |
+| `ambertools_python_site_packages` | `lib/python3.12/site-packages` | `PYTHONPATH` に入れる場所（同梱の Python の版に合わせる） |
+| `ambertools_profile_enabled` | `false` | ログインシェルで `amber.sh` を読み込む（`module load` と併用すると PATH が重なる） |
 
 ## 注意
 
 - ビルドは、数十分から数時間かかる。`prefix` に `amber.sh` があれば、ビルドを飛ばす（版を上げるときは、`ambertools_version` と `ambertools_prefix` を変える）。
 - ビルド中に、Miniconda を取得する（`-DDOWNLOAD_MINICONDA=TRUE`）。ネットワークが必要。
-- ジョブ（`sbatch`）は、ログインシェルではないので、`/etc/profile.d` が読まれない。ジョブのスクリプトに `source <prefix>/amber.sh` を書く。
+- 使うときは `module load ambertools`。`environment_modules` ロールに依存する（`module` コマンドが入る）。
+- ジョブ（`sbatch`）は、ログインシェルではないので、`module` が使えないことがある。ジョブのスクリプトに `source <prefix>/amber.sh` を書くのが確実。
 - GPU 版の `pmemd.cuda` は、AmberTools に含まれない（有償の Amber が必要）。

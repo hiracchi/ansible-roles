@@ -3,6 +3,36 @@
   ansible.builtin.include_tasks: build.yml
   when: ambertools_build | bool
 
+- name: Setup Environment Modules modulefile for AmberTools
+  when: ambertools_setup_modulefile | bool
+  block:
+    - name: Ensure modulefile directory exists for AmberTools
+      become: true
+      ansible.builtin.file:
+        path: "{{ ambertools_modulefile_dir }}/{{ ambertools_module_name }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy Environment Modules modulefile for AmberTools
+      become: true
+      ansible.builtin.template:
+        src: ambertools.modulefile.j2
+        dest: "{{ ambertools_modulefile_dir }}/{{ ambertools_module_name }}/{{ ambertools_module_version }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create default symlink for AmberTools modulefile
+      become: true
+      ansible.builtin.file:
+        src: "{{ ambertools_module_version }}"
+        dest: "{{ ambertools_modulefile_dir }}/{{ ambertools_module_name }}/default"
+        state: link
+        owner: root
+        group: root
+
 - name: Load amber.sh in login shells
   become: true
   ansible.builtin.copy:

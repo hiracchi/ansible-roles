@@ -1,0 +1,19 @@
+#%Module1.0
+##
+## AmberTools Environment Module
+## Managed by Ansible
+##
+proc ModulesHelp { } {
+    puts stderr "Loads AmberTools {{ ambertools_version }} (OpenMP build). AMBERHOME={{ ambertools_prefix }}"
+}
+
+module-whatis "AmberTools {{ ambertools_version }}"
+
+conflict ambertools
+
+setenv AMBERHOME "{{ ambertools_prefix }}"
+prepend-path PATH "{{ ambertools_prefix }}/bin"
+prepend-path LD_LIBRARY_PATH "{{ ambertools_prefix }}/lib"
+prepend-path PERL5LIB "{{ ambertools_prefix }}/lib/perl"
+prepend-path PYTHONPATH "{{ ambertools_prefix }}/{{ ambertools_python_site_packages }}"
+setenv QUICK_BASIS "{{ ambertools_prefix }}/AmberTools/src/quick/basis"
