@@ -1,0 +1,22 @@
+#%Module1.0
+##
+## ProteinDF system Environment Module
+## Managed by Ansible
+##
+proc ModulesHelp { } {
+    puts stderr "ProteinDF system {{ proteindf_system_name }} (PDF_HOME={{ proteindf_system_prefix }}, Python {{ proteindf_system_python_version }})"
+}
+
+module-whatis "ProteinDF system {{ proteindf_system_name }}"
+
+conflict {{ proteindf_system_module_name }}
+
+setenv PDF_HOME "{{ proteindf_system_prefix }}"
+setenv VIRTUAL_ENV "{{ proteindf_system_prefix }}/.venv"
+setenv UV_PROJECT_ENVIRONMENT "{{ proteindf_system_prefix }}/.venv"
+prepend-path PATH "{{ proteindf_system_prefix }}/.venv/bin"
+prepend-path PATH "{{ proteindf_system_prefix }}/bin"
+prepend-path LD_LIBRARY_PATH "{{ proteindf_system_prefix }}/lib"
+{% for d in proteindf_system_extra_library_paths %}
+prepend-path LD_LIBRARY_PATH "{{ d }}"
+{% endfor %}

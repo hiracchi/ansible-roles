@@ -1,0 +1,41 @@
+---
+- name: Check required variables
+  ansible.builtin.assert:
+    that:
+      - proteindf_system_name | length > 0
+    fail_msg: "proteindf_system_name(この版のラベル)を指定してください"
+
+- name: Build and install ProteinDF system
+  ansible.builtin.include_tasks: build.yml
+  when: proteindf_system_build | bool
+
+- name: Setup Environment Modules modulefile for ProteinDF system
+  when: proteindf_system_setup_modulefile | bool
+  block:
+    - name: Ensure modulefile directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ proteindf_system_modulefile_dir }}/{{ proteindf_system_module_name }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy modulefile
+      become: true
+      ansible.builtin.template:
+        src: proteindf.modulefile.j2
+        dest: "{{ proteindf_system_modulefile_dir }}/{{ proteindf_system_module_name }}/{{ proteindf_system_name }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create default symlink
+      become: true
+      ansible.builtin.file:
+        src: "{{ proteindf_system_name }}"
+        dest: "{{ proteindf_system_modulefile_dir }}/{{ proteindf_system_module_name }}/default"
+        state: link
+        owner: root
+        group: root
+      when: proteindf_system_module_default | bool

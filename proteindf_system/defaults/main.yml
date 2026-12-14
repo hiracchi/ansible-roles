@@ -1,0 +1,73 @@
+---
+# ProteinDF システム(ProteinDF、ProteinDF_bridge、ProteinDF_pytools、QCLObot)を、
+# ソースからビルドして、版ごとのフォルダに入れ、Environment Modules で切り替える。
+# ビルドは proteindf_system_build: true のホストだけ。ほかのホストは、モジュールファイルだけ。
+# ビルドの道具(コンパイラ、MPI、ScaLAPACK、uv など)は、proteindf_toolchain ロールで先に入れておく。
+
+# この版のラベル。モジュール名(proteindf/<name>)と、入れ先のフォルダ名になる(必須)
+proteindf_system_name: ""
+
+# 版のフォルダを置く親。実際の入れ先(PDF_HOME)は、<root>/<name>
+proteindf_system_root: "/opt/proteindf"
+proteindf_system_prefix: "{{ proteindf_system_root }}/{{ proteindf_system_name }}"
+
+# Python の版(PDF_HOME/.venv を作るときに、uv で指定する)
+proteindf_system_python_version: "3.14"
+proteindf_system_uv: /usr/local/bin/uv
+
+# 4 つのソフトの取得元と版(タグ、ブランチ、コミット)。version は必須。enabled: false で、そのソフトを入れない。
+# 入れる順番は、bridge、pytools、qclobot(Python)。ProteinDF(C++)は、その前にビルドする。
+proteindf_system_components:
+  proteindf:
+    repo: https://github.com/ProteinDF/ProteinDF.git
+    version: ""
+    enabled: true
+  proteindf_bridge:
+    repo: https://github.com/ProteinDF/ProteinDF_bridge.git
+    version: ""
+    enabled: true
+  proteindf_pytools:
+    repo: https://github.com/ProteinDF/ProteinDF_pytools.git
+    version: ""
+    enabled: true
+  qclobot:
+    repo: https://github.com/ProteinDF/QCLObot.git
+    version: ""
+    enabled: true
+
+# ProteinDF の cmake の引数(CMAKE_INSTALL_PREFIX と、下の専用の変数からの引数は、ロールが付ける)
+proteindf_system_cmake_options:
+  - -DCMAKE_BUILD_TYPE=Release
+  - -DCMAKE_CXX_FLAGS=-O3 -DNDEBUG
+
+# 線形代数のライブラリ(ProteinDF のビルドのときだけ使う。空の値は、cmake に渡さず、自動で探す)
+proteindf_system_use_eigen: true
+proteindf_system_eigen3_dir: ""          # Eigen3 の cmake の場所(Eigen3_DIR。例: /usr/share/eigen3/cmake)
+proteindf_system_use_viennacl: false
+proteindf_system_viennacl_root: ""       # 環境変数 VIENNACL_ROOT として渡す(FindViennaCL.cmake が読む)
+proteindf_system_blas_vendor: ""         # BLA_VENDOR(例: OpenBLAS)
+proteindf_system_blas_libraries: ""      # BLAS_LIBRARIES
+proteindf_system_lapack_libraries: ""    # LAPACK_LIBRARIES
+proteindf_system_scalapack_libraries: "" # SCALAPACK_LIBRARIES
+
+# 実行のときに必要な、ライブラリの場所(モジュールファイルの LD_LIBRARY_PATH に足す)。prefix の lib は、自動で入る
+proteindf_system_extra_library_paths: []
+
+# ビルドの作業場所(ビルドするホストのローカルのディスク)
+proteindf_system_build_dir: "/var/tmp/proteindf-build"
+
+# ビルドと、prefix への書き込みを行うユーザー(必須。ビルドするとき)
+proteindf_system_user: ""
+
+# true のホストだけが、ビルドして入れる
+proteindf_system_build: false
+
+# make の並列数(0 なら、CPU の数)
+proteindf_system_jobs: 0
+
+# Environment Modules のモジュールファイル(module load proteindf/<name>)
+proteindf_system_setup_modulefile: true
+proteindf_system_modulefile_dir: "/usr/share/modules/modulefiles"
+proteindf_system_module_name: "proteindf"
+# true なら、この版を default(module load proteindf だけで読まれる版)にする
+proteindf_system_module_default: false

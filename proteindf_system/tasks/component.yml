@@ -1,0 +1,67 @@
+---
+# pdfs_comp、pdfs_repo、pdfs_version を受け取って、1 つのソフトを入れる。
+# 版ごとの印(<prefix>/.ansible/<ソフト>-<版>)があれば、飛ばす。
+- name: "{{ pdfs_comp }}: check whether this version is installed"
+  ansible.builtin.stat:
+    path: "{{ proteindf_system_prefix }}/.ansible/{{ pdfs_comp }}-{{ pdfs_version }}"
+  register: pdfs_marker
+
+- name: "{{ pdfs_comp }}: install"
+  when: not pdfs_marker.stat.exists
+  block:
+    - name: "{{ pdfs_comp }}: fetch the source"
+      ansible.builtin.git:
+        repo: "{{ pdfs_repo }}"
+        dest: "{{ proteindf_system_build_dir }}/{{ pdfs_comp }}-{{ pdfs_version }}"
+        version: "{{ pdfs_version }}"
+        force: true
+
+    - name: "{{ pdfs_comp }}: build and install ProteinDF (C++)"
+      ansible.builtin.shell: |
+        set -eu
+        {% if proteindf_system_viennacl_root | length > 0 %}
+        export VIENNACL_ROOT={{ proteindf_system_viennacl_root | quote }}
+        {% endif %}
+        cmake -S . -B build -DCMAKE_INSTALL_PREFIX={{ proteindf_system_prefix | quote }} \
+          {{ (proteindf_system_cmake_options + pdfs_linalg_options) | map('quote') | join(' ') }}
+        cmake --build build -j {{ proteindf_system_jobs if proteindf_system_jobs | int > 0 else ansible_processor_vcpus }}
+        cmake --install build
+      args:
+        chdir: "{{ proteindf_system_build_dir }}/{{ pdfs_comp }}-{{ pdfs_version }}"
+        executable: /bin/bash
+      vars:
+        pdfs_linalg_options: >-
+          {{ ['-DUSE_EIGEN=' ~ ('ON' if proteindf_system_use_eigen | bool else 'OFF'),
+              '-DUSE_VIENNACL=' ~ ('ON' if proteindf_system_use_viennacl | bool else 'OFF')]
+             + (['-DEigen3_DIR=' ~ proteindf_system_eigen3_dir] if proteindf_system_eigen3_dir | length > 0 else [])
+             + (['-DBLA_VENDOR=' ~ proteindf_system_blas_vendor] if proteindf_system_blas_vendor | length > 0 else [])
+             + (['-DBLAS_LIBRARIES=' ~ proteindf_system_blas_libraries] if proteindf_system_blas_libraries | length > 0 else [])
+             + (['-DLAPACK_LIBRARIES=' ~ proteindf_system_lapack_libraries] if proteindf_system_lapack_libraries | length > 0 else [])
+             + (['-DSCALAPACK_LIBRARIES=' ~ proteindf_system_scalapack_libraries] if proteindf_system_scalapack_libraries | length > 0 else []) }}
+      when: pdfs_comp == 'proteindf'
+
+    - name: "{{ pdfs_comp }}: create the virtual environment (Python {{ proteindf_system_python_version }})"
+      ansible.builtin.command:
+        cmd: "{{ proteindf_system_uv }} venv --python {{ proteindf_system_python_version }} {{ proteindf_system_prefix }}/.venv"
+        creates: "{{ proteindf_system_prefix }}/.venv/bin/python"
+      when: pdfs_comp != 'proteindf'
+
+    - name: "{{ pdfs_comp }}: install the Python package"
+      ansible.builtin.command:
+        cmd: >-
+          {{ proteindf_system_uv }} pip install
+          --python {{ proteindf_system_prefix }}/.venv/bin/python
+          {{ proteindf_system_build_dir }}/{{ pdfs_comp }}-{{ pdfs_version }}
+      when: pdfs_comp != 'proteindf'
+
+    - name: "{{ pdfs_comp }}: create the marker directory"
+      ansible.builtin.file:
+        path: "{{ proteindf_system_prefix }}/.ansible"
+        state: directory
+        mode: "0755"
+
+    - name: "{{ pdfs_comp }}: write the marker"
+      ansible.builtin.copy:
+        dest: "{{ proteindf_system_prefix }}/.ansible/{{ pdfs_comp }}-{{ pdfs_version }}"
+        content: "{{ pdfs_repo }} {{ pdfs_version }}\n"
+        mode: "0644"
