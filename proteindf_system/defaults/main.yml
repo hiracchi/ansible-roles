@@ -16,7 +16,7 @@ proteindf_system_python_version: "3.14"
 proteindf_system_uv: /usr/local/bin/uv
 
 # 4 つのソフトの取得元と版(タグ、ブランチ、コミット)。version は必須。enabled: false で、そのソフトを入れない。
-# 入れる順番は、bridge、pytools、qclobot(Python)。ProteinDF(C++)は、その前にビルドする。
+# 入れる順番は、proteindf_system_install_order で決める(下)。
 proteindf_system_components:
   proteindf:
     repo: https://github.com/ProteinDF/ProteinDF.git
@@ -71,3 +71,10 @@ proteindf_system_modulefile_dir: "/usr/share/modules/modulefiles"
 proteindf_system_module_name: "proteindf"
 # true なら、この版を default(module load proteindf だけで読まれる版)にする
 proteindf_system_module_default: false
+
+# 入れる順番。ProteinDF のビルドは、ProteinDF_bridge の yml2mpac(PATH にある .venv/bin)を使うので、bridge を先にする
+proteindf_system_install_order:
+  - proteindf_bridge
+  - proteindf
+  - proteindf_pytools
+  - qclobot

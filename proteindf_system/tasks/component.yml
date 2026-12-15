@@ -19,6 +19,7 @@
     - name: "{{ pdfs_comp }}: build and install ProteinDF (C++)"
       ansible.builtin.shell: |
         set -eu
+        export PATH={{ (proteindf_system_prefix ~ '/.venv/bin') | quote }}:$PATH  # yml2mpac(bridge)を使う
         {% if proteindf_system_viennacl_root | length > 0 %}
         export VIENNACL_ROOT={{ proteindf_system_viennacl_root | quote }}
         {% endif %}

@@ -34,10 +34,10 @@
       become: true
       become_user: "{{ proteindf_system_user }}"
   vars:
-    pdfs_comp: "{{ item.key }}"
-    pdfs_repo: "{{ item.value.repo }}"
-    pdfs_version: "{{ item.value.version }}"
-  loop: "{{ proteindf_system_components | dict2items }}"
+    pdfs_comp: "{{ item }}"
+    pdfs_repo: "{{ proteindf_system_components[item].repo }}"
+    pdfs_version: "{{ proteindf_system_components[item].version }}"
+  loop: "{{ proteindf_system_install_order }}"
   loop_control:
-    label: "{{ item.key }} {{ item.value.version }}"
-  when: item.value.enabled | bool
+    label: "{{ item }} {{ proteindf_system_components[item].version }}"
+  when: proteindf_system_components[item].enabled | bool
