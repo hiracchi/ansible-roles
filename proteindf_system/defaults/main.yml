@@ -14,6 +14,9 @@ proteindf_system_prefix: "{{ proteindf_system_root }}/{{ proteindf_system_name }
 # Python の版(PDF_HOME/.venv を作るときに、uv で指定する)
 proteindf_system_python_version: "3.14"
 proteindf_system_uv: /usr/local/bin/uv
+# uv が取得する Python の置き場。全ノードから見える場所にする(ホームだと、ビルドしたホストにしかなく、
+# 計算ノードで .venv の python が見つからなくなる)
+proteindf_system_python_install_dir: "{{ proteindf_system_root }}/python"
 
 # 4 つのソフトの取得元と版(タグ、ブランチ、コミット)。version は必須。enabled: false で、そのソフトを入れない。
 # 入れる順番は、proteindf_system_install_order で決める(下)。

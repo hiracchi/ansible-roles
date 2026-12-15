@@ -39,6 +39,7 @@ ProteinDF システム（ProteinDF、ProteinDF_bridge、ProteinDF_pytools、QCLO
 | `proteindf_system_name` | `""` | この版のラベル（必須）。モジュール名と、入れ先のフォルダ名になる |
 | `proteindf_system_root` | `/opt/proteindf` | 版のフォルダを置く親。入れ先（`PDF_HOME`）は、`<root>/<name>` |
 | `proteindf_system_python_version` | `"3.14"` | `.venv` の Python の版（uv で指定） |
+| `proteindf_system_python_install_dir` | `<root>/python` | uv が取得する Python の置き場。全ノードから見える場所にする |
 | `proteindf_system_components` | 4 つ | 各ソフトの `repo`、`version`（タグ、ブランチ、コミット。必須）、`enabled` |
 | `proteindf_system_cmake_options` | Release、`-O3 -DNDEBUG` | ProteinDF の cmake の引数 |
 | `proteindf_system_use_eigen` | `true` | `-DUSE_EIGEN`。Eigen を使う |

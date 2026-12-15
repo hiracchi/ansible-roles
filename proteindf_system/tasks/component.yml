@@ -45,6 +45,8 @@
       ansible.builtin.command:
         cmd: "{{ proteindf_system_uv }} venv --python {{ proteindf_system_python_version }} {{ proteindf_system_prefix }}/.venv"
         creates: "{{ proteindf_system_prefix }}/.venv/bin/python"
+      environment:
+        UV_PYTHON_INSTALL_DIR: "{{ proteindf_system_python_install_dir }}"
       when: pdfs_comp != 'proteindf'
 
     - name: "{{ pdfs_comp }}: install the Python package"
