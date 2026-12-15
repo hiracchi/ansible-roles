@@ -28,9 +28,11 @@
     - "{{ proteindf_system_prefix }}"
 
 - name: Build and install each component
-  become: true
-  become_user: "{{ proteindf_system_user }}"
-  ansible.builtin.include_tasks: component.yml
+  ansible.builtin.include_tasks:
+    file: component.yml
+    apply:
+      become: true
+      become_user: "{{ proteindf_system_user }}"
   vars:
     pdfs_comp: "{{ item.key }}"
     pdfs_repo: "{{ item.value.repo }}"
