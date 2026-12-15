@@ -1,0 +1,61 @@
+---
+- name: Check required variables
+  ansible.builtin.assert:
+    that:
+      - reduce_user | length > 0
+    fail_msg: "reduce_user を指定してください"
+
+- name: Install build dependencies
+  become: true
+  ansible.builtin.apt:
+    name:
+      - acl  # 一般ユーザーに become するときに必要(setfacl)
+      - build-essential
+      - cmake
+      - git
+    state: present
+
+- name: Check whether reduce is already installed
+  ansible.builtin.stat:
+    path: "{{ reduce_prefix }}/bin/reduce"
+  register: reduce_installed
+
+- name: Create the build directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ reduce_build_dir }}"
+    state: directory
+    owner: "{{ reduce_user }}"
+    mode: "0755"
+  when: not reduce_installed.stat.exists
+
+- name: Build and install
+  when: not reduce_installed.stat.exists
+  become: true
+  become_user: "{{ reduce_user }}"
+  block:
+    - name: Fetch the source
+      ansible.builtin.git:
+        repo: "{{ reduce_repo }}"
+        dest: "{{ reduce_build_dir }}/reduce-{{ reduce_name }}"
+        version: "{{ reduce_version }}"
+        force: true
+
+    - name: Create the install directory
+      ansible.builtin.file:
+        path: "{{ reduce_prefix }}"
+        state: directory
+        mode: "0755"
+
+    - name: Configure, build and install
+      ansible.builtin.shell: |
+        set -eu
+        cmake -S . -B build -DCMAKE_INSTALL_PREFIX={{ reduce_prefix | quote }} \
+          -DHET_DICTIONARY={{ (reduce_prefix ~ '/reduce_wwPDB_het_dict.txt') | quote }} \
+          {{ reduce_cmake_options | map('quote') | join(' ') }}
+        cmake --build build -j {{ reduce_jobs if reduce_jobs | int > 0 else ansible_processor_vcpus }}
+        cmake --install build
+      args:
+        chdir: "{{ reduce_build_dir }}/reduce-{{ reduce_name }}"
+        executable: /bin/bash
+        creates: "{{ reduce_prefix }}/bin/reduce"

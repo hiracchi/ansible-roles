@@ -1,0 +1,35 @@
+---
+- name: Build and install reduce
+  ansible.builtin.include_tasks: build.yml
+  when: reduce_build | bool
+
+- name: Setup Environment Modules modulefile for reduce
+  when: reduce_setup_modulefile | bool
+  block:
+    - name: Ensure modulefile directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ reduce_modulefile_dir }}/{{ reduce_module_name }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy modulefile
+      become: true
+      ansible.builtin.template:
+        src: reduce.modulefile.j2
+        dest: "{{ reduce_modulefile_dir }}/{{ reduce_module_name }}/{{ reduce_name }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create default symlink
+      become: true
+      ansible.builtin.file:
+        src: "{{ reduce_name }}"
+        dest: "{{ reduce_modulefile_dir }}/{{ reduce_module_name }}/default"
+        state: link
+        owner: root
+        group: root
+      when: reduce_module_default | bool

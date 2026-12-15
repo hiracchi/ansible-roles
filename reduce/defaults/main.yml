@@ -1,0 +1,37 @@
+---
+# reduce(PDB に水素を足し、Asn・Gln・His の向きを直すツール、rlabduke/reduce)を、
+# ソースからビルドして、共有の場所に入れ、Environment Modules(module load reduce/<版>)で使えるようにする。
+# ビルドは reduce_build: true のホストだけ。ほかのホストは、モジュールファイルだけ。
+
+# GitHub のタグ(ブランチやコミットも指定できる)
+reduce_version: "v4.15"
+reduce_repo: https://github.com/rlabduke/reduce.git
+
+# モジュールの版の名前(既定は、version の先頭の v を除いたもの)
+reduce_name: "{{ reduce_version | regex_replace('^v', '') }}"
+
+# 入れる場所(全ノードから見える所)。水素の辞書も、この直下に入り、実行ファイルに、この場所が埋め込まれる
+reduce_prefix: "/opt/reduce/{{ reduce_name }}"
+
+# ビルドの作業場所(ビルドするホストのローカルのディスク)
+reduce_build_dir: "/var/tmp/reduce-build"
+
+# ビルドと、prefix への書き込みを行うユーザー(必須。ビルドするとき)
+reduce_user: ""
+
+# true のホストだけが、ビルドして入れる
+reduce_build: false
+
+# make の並列数(0 なら、CPU の数)
+reduce_jobs: 0
+
+# cmake の引数(CMAKE_INSTALL_PREFIX と、辞書の場所は、ロールが付ける)
+reduce_cmake_options:
+  - -DCMAKE_BUILD_TYPE=Release
+
+# Environment Modules のモジュールファイル(module load reduce/<版>)
+reduce_setup_modulefile: true
+reduce_modulefile_dir: "/usr/share/modules/modulefiles"
+reduce_module_name: "reduce"
+# true なら、この版を default(module load reduce だけで読まれる版)にする
+reduce_module_default: false

@@ -1,0 +1,15 @@
+#%Module1.0
+##
+## reduce Environment Module
+## Managed by Ansible
+##
+proc ModulesHelp { } {
+    puts stderr "reduce {{ reduce_name }} (adds hydrogens to PDB files). Prefix: {{ reduce_prefix }}"
+}
+
+module-whatis "reduce {{ reduce_name }}"
+
+conflict {{ reduce_module_name }}
+
+prepend-path PATH "{{ reduce_prefix }}/bin"
+setenv REDUCE_HET_DICT "{{ reduce_prefix }}/reduce_wwPDB_het_dict.txt"
