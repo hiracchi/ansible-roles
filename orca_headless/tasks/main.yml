@@ -25,7 +25,7 @@
     - name: Manage orca user and systemd lingering
       ansible.builtin.include_tasks: user.yml
 
-    - name: Install Orca AppImage
+    - name: Install Orca and helper scripts
       ansible.builtin.include_tasks: install.yml
 
     - name: Configure and manage systemd service
