@@ -54,13 +54,17 @@
 
 - name: Start automount units for x-systemd.automount mounts
   ansible.builtin.systemd:
-    # 例: /mnt/home1 -> mnt-home1.automount (ハイフンなどを含むパスは未対応)
-    name: "{{ (item.mount_point | trim('/') | replace('/', '-')) ~ '.automount' }}"
+    # 例: /mnt/home1 -> mnt-home1.automount、/mnt/ds-1 -> mnt-ds\x2d1.automount
+    # (systemd-escape --path 相当。ハイフンを \x2d にしてから / を - にする。他の記号は未対応)
+    name: >-
+      {{ (item.mount_point | trim('/') | replace('-', '\x2d') | replace('/', '-')) ~ '.automount' }}
     state: started
   become: true
   loop: "{{ nfs_client_mounts }}"
   loop_control:
     label: "{{ item.mount_point }}"
+  # --check では fstab が書かれず、ユニットが生成されないため飛ばす
   when:
+    - not ansible_check_mode
     - "'x-systemd.automount' in (item.opts | default(''))"
     - item.state | default('present') != 'absent'
