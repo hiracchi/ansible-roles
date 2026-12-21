@@ -13,19 +13,31 @@ Usage: orca-pairing-info [OPTIONS]
 Display current Orca headless runtime status and pairing URLs.
 
 Options:
-  -u, --url       Output only the desktop app pairing URL (orca://...)
+  -u, --url       Output the desktop Orca pairing URL (orca://...)
+                  Settings -> Remote Orca Servers -> Add Server
   -w, --web       Output only the web client browser URL (http://...)
-  -q, --qr        Display QR code for mobile / app pairing (requires qrencode)
+  -q, --qr        Display the desktop Orca pairing URL as a QR code (requires qrencode)
+                  Settings -> Remote Orca Servers -> Add Server
+  -m, --mobile    Issue a QR code and link for Orca Mobile using orca-ide pair --mobile
+      --rotate    Reissue an unused mobile pairing offer
+      --relay     Use Orca Relay outside the LAN/tailnet (requires orca-ide auth login
+                  on the server)
+      --json      Output the mobile pairing offer as JSON
   -h, --help      Show this help message
+
+  --rotate, --relay, and --json require --mobile.
 
 Examples:
   orca-pairing-info
   orca-pairing-info --url
   orca-pairing-info --web
+  orca-pairing-info --mobile
+  orca-pairing-info --mobile --rotate
 EOF
 }
 
 MODE="full"
+MOBILE_OPTIONS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -u|--url)
@@ -40,6 +52,14 @@ while [[ $# -gt 0 ]]; do
       MODE="qr"
       shift
       ;;
+    -m|--mobile)
+      MODE="mobile"
+      shift
+      ;;
+    --rotate|--relay|--json)
+      MOBILE_OPTIONS+=("$1")
+      shift
+      ;;
     -h|--help)
       show_help
       exit 0
@@ -52,10 +72,50 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "${MODE}" != "mobile" && ${#MOBILE_OPTIONS[@]} -gt 0 ]]; then
+  echo "Error: --rotate, --relay, and --json require --mobile." >&2
+  exit 1
+fi
+
 # Check systemd service status
 IS_ACTIVE=false
 if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
   IS_ACTIVE=true
+fi
+
+if [[ "${MODE}" == "mobile" ]]; then
+  if [[ "${IS_ACTIVE}" != "true" ]]; then
+    echo "Error: ${SERVICE_NAME} is not currently running." >&2
+    echo "Try: sudo systemctl start ${SERVICE_NAME}" >&2
+    exit 1
+  fi
+
+  EXEC_START=$(systemctl show -p ExecStart --value "${SERVICE_NAME}" 2>/dev/null || true)
+  ORCA_EXEC=""
+  if [[ "${EXEC_START}" =~ (^|[[:space:]{])path=([^[:space:];]+) ]]; then
+    ORCA_EXEC="${BASH_REMATCH[2]}"
+  elif ! ORCA_EXEC=$(command -v orca-ide); then
+    echo "Error: Could not determine the Orca executable from ${SERVICE_NAME} or PATH." >&2
+    exit 1
+  fi
+
+  PAIR_ARGS=(pair --mobile)
+  if [[ "${EXEC_START}" =~ argv\[\]=([^;]*) ]]; then
+    EXEC_ARGV="${BASH_REMATCH[1]}"
+    if [[ "${EXEC_ARGV}" =~ (^|[[:space:]])--pairing-address[[:space:]]+([^[:space:]]+) ]]; then
+      PAIR_ARGS+=(--address "${BASH_REMATCH[2]}")
+    fi
+  fi
+  PAIR_ARGS+=("${MOBILE_OPTIONS[@]}")
+
+  if ! SERVICE_USER=$(systemctl show -p User --value "${SERVICE_NAME}"); then
+    echo "Error: Could not determine the user for ${SERVICE_NAME}." >&2
+    exit 1
+  fi
+  if [[ -n "${SERVICE_USER}" && "${SERVICE_USER}" != "$(id -un)" ]]; then
+    exec sudo -u "${SERVICE_USER}" -H "${ORCA_EXEC}" "${PAIR_ARGS[@]}"
+  fi
+  exec "${ORCA_EXEC}" "${PAIR_ARGS[@]}"
 fi
 
 # Fetch journal log
@@ -122,6 +182,7 @@ case "${MODE}" in
       echo
     fi
     echo "Tip: Use 'orca-pairing-info --url' or 'orca-pairing-info --web' for raw URL."
+    echo "Tip: Use 'orca-pairing-info --mobile' for Orca Mobile."
     echo "=================================================================="
     ;;
 esac

@@ -93,15 +93,29 @@
 # 全ステータス & ペアリング URL を整形表示
 orca-pairing-info
 
-# アプリ用 Pairing URL のみを出力（クリップボード等に渡す場合）
+# デスクトップ版 Orca 用 Pairing URL のみを出力（クリップボード等に渡す場合）
 orca-pairing-info --url
 
 # ブラウザ用 Web Client URL のみを出力
 orca-pairing-info --web
 
-# QR コードを表示（qrencode がインストールされている場合）
+# デスクトップ版 Orca 用 URL の QR コードを表示（qrencode が必要）
 orca-pairing-info --qr
+
+# Orca Mobile 用の QR コードとリンクを発行
+orca-pairing-info --mobile
+
+# 未使用のモバイル用ペアリング申し出を作り直す
+orca-pairing-info --mobile --rotate
+
+# LAN / tailnet 外から Orca Relay 経由で接続する
+orca-pairing-info --mobile --relay
+
+# モバイル用ペアリング情報を JSON で出力
+orca-pairing-info --mobile --json
 ```
+
+`--mobile` は稼働中のサービスに対して `orca-ide pair --mobile` を実行するため、サービスの再起動は不要です。`--relay` を使う場合は、サーバー側で事前に `orca-ide auth login` が必要です。`--rotate`、`--relay`、`--json` は `--mobile` と組み合わせて使用します。
 
 ### 手動でログから確認する場合
 
