@@ -19,13 +19,17 @@ Options:
   -q, --qr        Display the desktop Orca pairing URL as a QR code (requires qrencode)
                   Settings -> Remote Orca Servers -> Add Server
   -m, --mobile    Issue a QR code and link for Orca Mobile using orca-ide pair --mobile
-      --rotate    Reissue an unused mobile pairing offer
+  -d, --devices   List paired devices and access links
+      --revoke ID Revoke and disconnect a device or access link
+      --rotate    Reissue an unused desktop or mobile pairing offer
       --relay     Use Orca Relay outside the LAN/tailnet (requires orca-ide auth login
                   on the server)
-      --json      Output the mobile pairing offer as JSON
+      --json      Output pairing information as JSON
   -h, --help      Show this help message
 
-  --rotate, --relay, and --json require --mobile.
+  --relay requires --mobile. --json requires --mobile, --devices, --revoke, or --rotate.
+  --rotate can be combined with --mobile, but not with other modes.
+  --mobile, --devices, --revoke, --url, --web, and --qr are mutually exclusive.
 
 Examples:
   orca-pairing-info
@@ -33,30 +37,70 @@ Examples:
   orca-pairing-info --web
   orca-pairing-info --mobile
   orca-pairing-info --mobile --rotate
+  orca-pairing-info --devices --json
+  orca-pairing-info --revoke ID
+  orca-pairing-info --rotate
 EOF
 }
 
 MODE="full"
 MOBILE_OPTIONS=()
+JSON_OPTIONS=()
+ROTATE=false
+RELAY=false
+REVOKE_ID=""
+
+set_mode() {
+  if [[ "${MODE}" != "full" && "${MODE}" != "$1" ]]; then
+    echo "Error: --mobile, --devices, --revoke, --url, --web, and --qr are mutually exclusive." >&2
+    exit 1
+  fi
+  MODE="$1"
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -u|--url)
-      MODE="url"
+      set_mode "url"
       shift
       ;;
     -w|--web)
-      MODE="web"
+      set_mode "web"
       shift
       ;;
     -q|--qr)
-      MODE="qr"
+      set_mode "qr"
       shift
       ;;
     -m|--mobile)
-      MODE="mobile"
+      set_mode "mobile"
       shift
       ;;
-    --rotate|--relay|--json)
+    -d|--devices)
+      set_mode "devices"
+      shift
+      ;;
+    --revoke)
+      if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+        echo "Error: --revoke requires an ID." >&2
+        exit 1
+      fi
+      set_mode "revoke"
+      REVOKE_ID="$2"
+      shift 2
+      ;;
+    --rotate)
+      ROTATE=true
+      MOBILE_OPTIONS+=("$1")
+      shift
+      ;;
+    --relay)
+      RELAY=true
+      MOBILE_OPTIONS+=("$1")
+      shift
+      ;;
+    --json)
+      JSON_OPTIONS+=("$1")
       MOBILE_OPTIONS+=("$1")
       shift
       ;;
@@ -72,9 +116,20 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "${MODE}" != "mobile" && ${#MOBILE_OPTIONS[@]} -gt 0 ]]; then
-  echo "Error: --rotate, --relay, and --json require --mobile." >&2
+if [[ "${RELAY}" == "true" && "${MODE}" != "mobile" ]]; then
+  echo "Error: --relay requires --mobile." >&2
   exit 1
+fi
+if [[ "${ROTATE}" == "true" && "${MODE}" != "full" && "${MODE}" != "mobile" ]]; then
+  echo "Error: --rotate can only be combined with --mobile." >&2
+  exit 1
+fi
+if [[ ${#JSON_OPTIONS[@]} -gt 0 && "${MODE}" != "mobile" && "${MODE}" != "devices" && "${MODE}" != "revoke" && "${ROTATE}" != "true" ]]; then
+  echo "Error: --json requires --mobile, --devices, --revoke, or --rotate." >&2
+  exit 1
+fi
+if [[ "${MODE}" == "full" && "${ROTATE}" == "true" ]]; then
+  MODE="rotate"
 fi
 
 # Check systemd service status
@@ -83,7 +138,7 @@ if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
   IS_ACTIVE=true
 fi
 
-if [[ "${MODE}" == "mobile" ]]; then
+run_pair_command() {
   if [[ "${IS_ACTIVE}" != "true" ]]; then
     echo "Error: ${SERVICE_NAME} is not currently running." >&2
     echo "Try: sudo systemctl start ${SERVICE_NAME}" >&2
@@ -99,14 +154,23 @@ if [[ "${MODE}" == "mobile" ]]; then
     exit 1
   fi
 
-  PAIR_ARGS=(pair --mobile)
-  if [[ "${EXEC_START}" =~ argv\[\]=([^;]*) ]]; then
+  case "${MODE}" in
+    mobile) PAIR_ARGS=(pair --mobile) ;;
+    devices) PAIR_ARGS=(pair devices) ;;
+    revoke) PAIR_ARGS=(pair revoke "${REVOKE_ID}") ;;
+    rotate) PAIR_ARGS=(pair --rotate) ;;
+  esac
+  if [[ ( "${MODE}" == "mobile" || "${MODE}" == "rotate" ) && "${EXEC_START}" =~ argv\[\]=([^;]*) ]]; then
     EXEC_ARGV="${BASH_REMATCH[1]}"
     if [[ "${EXEC_ARGV}" =~ (^|[[:space:]])--pairing-address[[:space:]]+([^[:space:]]+) ]]; then
       PAIR_ARGS+=(--address "${BASH_REMATCH[2]}")
     fi
   fi
-  PAIR_ARGS+=("${MOBILE_OPTIONS[@]}")
+  if [[ "${MODE}" == "mobile" ]]; then
+    PAIR_ARGS+=("${MOBILE_OPTIONS[@]}")
+  else
+    PAIR_ARGS+=("${JSON_OPTIONS[@]}")
+  fi
 
   if ! SERVICE_USER=$(systemctl show -p User --value "${SERVICE_NAME}"); then
     echo "Error: Could not determine the user for ${SERVICE_NAME}." >&2
@@ -116,6 +180,10 @@ if [[ "${MODE}" == "mobile" ]]; then
     exec sudo -u "${SERVICE_USER}" -H "${ORCA_EXEC}" "${PAIR_ARGS[@]}"
   fi
   exec "${ORCA_EXEC}" "${PAIR_ARGS[@]}"
+}
+
+if [[ "${MODE}" == "mobile" || "${MODE}" == "devices" || "${MODE}" == "revoke" || "${MODE}" == "rotate" ]]; then
+  run_pair_command
 fi
 
 # Fetch journal log
@@ -183,6 +251,7 @@ case "${MODE}" in
     fi
     echo "Tip: Use 'orca-pairing-info --url' or 'orca-pairing-info --web' for raw URL."
     echo "Tip: Use 'orca-pairing-info --mobile' for Orca Mobile."
+    echo "Tip: Use 'orca-pairing-info --devices' to list paired devices and access links."
     echo "=================================================================="
     ;;
 esac

@@ -113,9 +113,18 @@ orca-pairing-info --mobile --relay
 
 # モバイル用ペアリング情報を JSON で出力
 orca-pairing-info --mobile --json
+
+# ペアリング済み端末とアクセスリンクを一覧表示
+orca-pairing-info --devices
+
+# 指定した端末またはアクセスリンクを無効化して切断
+orca-pairing-info --revoke <ID>
+
+# 未使用のデスクトップ用アクセスリンクを作り直す
+orca-pairing-info --rotate
 ```
 
-`--mobile` は稼働中のサービスに対して `orca-ide pair --mobile` を実行するため、サービスの再起動は不要です。`--relay` を使う場合は、サーバー側で事前に `orca-ide auth login` が必要です。`--rotate`、`--relay`、`--json` は `--mobile` と組み合わせて使用します。
+`--mobile`、`--devices`、`--revoke`、`--rotate` は稼働中のサービスのユーザーで Orca を実行するため、サービスの再起動は不要です。`--relay` は `--mobile` 専用で、サーバー側で事前に `orca-ide auth login` が必要です。`--json` は `--mobile`、`--devices`、`--revoke`、または `--rotate` と組み合わせて使用できます。`--mobile`、`--devices`、`--revoke`、`--url`、`--web`、`--qr` は互いに排他で、`--rotate` は単独または `--mobile` と組み合わせて使用します。`--rotate` で作り直した後も `--url` / `--web` / `--qr` は journal にある起動時の URL を表示するため、新しい URL は `--rotate` の出力を使ってください。
 
 ### 手動でログから確認する場合
 
