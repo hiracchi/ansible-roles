@@ -1,0 +1,8 @@
+---
+# mozc_server を止めておくと、次のキー入力で ibus が mozc_server を起動し直し、
+# 書き換えた新しい設定を読み込む。
+- name: Stop mozc_server
+  become: true
+  ansible.builtin.command: pkill -u {{ ibus_mozc_overlay_user }} -x mozc_server
+  failed_when: false
+  changed_when: false

@@ -1,0 +1,3 @@
+---
+ibus_mozc_overlay_user: ""  # 対象ユーザー（必須。空だとエラーにする）
+ibus_mozc_overlay_home: "/home/{{ ibus_mozc_overlay_user }}"  # 対象ユーザーのホームディレクトリ
