@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Unit]
+Description=SMT の起動時の既定の状態を設定する ({{ smt_control_default }})
+After=local-fs.target
+Before=slurmd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{ smt_control_command_path }} {{ smt_control_default }}
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+sysfs_dir="${SMT_SYSFS_DIR-/sys/devices/system/cpu/smt}"
+control_file="${sysfs_dir}/control"
+active_file="${sysfs_dir}/active"
+
+usage() {
+    printf '使い方: smt status | on | off | -h | --help\n'
+}
+
+status() {
+    local control active
+    control=$(<"$control_file")
+    active=$(<"$active_file")
+    case "$active" in
+        1) active=yes ;;
+        0) active=no ;;
+        *)
+            printf 'SMT の有効状態が不正です: %s\n' "$active" >&2
+            return 1
+            ;;
+    esac
+    printf 'SMT の制御: %s\n' "$control"
+    printf 'SMT が有効: %s\n' "$active"
+    printf 'オンラインの論理 CPU: %s\n' "$(nproc)"
+}
+
+if [[ $# -ne 1 ]]; then
+    usage >&2
+    exit 2
+fi
+
+case "$1" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    status|on|off) ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+
+if [[ "$1" != status && ! ${SMT_SYSFS_DIR+x} && $EUID -ne 0 ]]; then
+    printf 'root で実行してください: sudo smt %s\n' "$1" >&2
+    exit 1
+fi
+
+if [[ ! -f "$control_file" ]]; then
+    printf 'このカーネルは SMT の制御に対応していません\n' >&2
+    exit 1
+fi
+
+if [[ "$1" == status ]]; then
+    status
+    exit 0
+fi
+
+current=$(<"$control_file")
+case "$current" in
+    notsupported|notimplemented)
+        printf 'この機械は OS から SMT を切り替えられません (BIOS で SMT が無効の可能性があります)\n' >&2
+        exit 1
+        ;;
+    forceoff)
+        if [[ "$1" == off ]]; then
+            exit 0
+        fi
+        printf 'forceoff のため、再起動するまで on にできません\n' >&2
+        exit 1
+        ;;
+esac
+
+if [[ "$current" == "$1" ]]; then
+    printf 'すでに %s です\n' "$1"
+    exit 0
+fi
+
+printf '%s\n' "$1" > "$control_file"
+current=$(<"$control_file")
+if [[ "$current" != "$1" ]]; then
+    printf 'SMT の切り替えに失敗しました: 要求=%s、現在=%s\n' "$1" "$current" >&2
+    exit 1
+fi
+status

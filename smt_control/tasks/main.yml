@@ -1,0 +1,54 @@
+---
+- name: Assert default state is on or off
+  ansible.builtin.assert:
+    that:
+      - smt_control_default in ['on', 'off']
+
+- name: Read SMT control
+  ansible.builtin.command: cat /sys/devices/system/cpu/smt/control
+  register: smt_control_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report SMT control is unavailable
+  ansible.builtin.debug:
+    msg: "この機械では OS から SMT を切り替えられないため、smt_control は何もしません (control: {{ smt_control_state.stdout | default('なし') }})"
+  when: smt_control_state.rc != 0 or smt_control_state.stdout | trim in ['notsupported', 'notimplemented']
+
+- name: Configure SMT control
+  when: smt_control_state.rc == 0 and smt_control_state.stdout | trim not in ['notsupported', 'notimplemented']
+  block:
+    - name: Install smt command
+      become: true
+      ansible.builtin.copy:
+        src: smt
+        dest: "{{ smt_control_command_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy smt-control service unit
+      become: true
+      ansible.builtin.template:
+        src: smt-control.service.j2
+        dest: "/etc/systemd/system/{{ smt_control_service_name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      register: smt_control_unit
+      notify: Reload systemd (smt_control)
+
+    - name: Flush handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable and start smt-control service
+      become: true
+      ansible.builtin.systemd:
+        name: "{{ smt_control_service_name }}"
+        enabled: true
+        state: started
+      # 初回適用時に既定の状態にする。RemainAfterExit によりサービスは active のままなので、
+      # 手動で切り替えた後にロールを再実行しても状態は上書きされない。
+      # --check でユニットの変更が予定されている場合、ユニットがまだ存在せず失敗するのを避ける。
+      when: not (ansible_check_mode and smt_control_unit is changed)

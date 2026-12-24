@@ -1,0 +1,4 @@
+---
+smt_control_default: "off"  # 起動時の既定の状態（on または off）
+smt_control_command_path: /usr/local/sbin/smt  # コマンドの配置先
+smt_control_service_name: smt-control  # systemd サービス名
