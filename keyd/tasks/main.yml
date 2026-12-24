@@ -4,6 +4,7 @@
   ansible.builtin.apt:
     name: "{{ keyd_package_name }}"
     state: present
+  register: keyd_install_result
 
 - name: Ensure keyd configuration directory exists
   become: true
@@ -30,3 +31,5 @@
     name: "{{ keyd_service_name }}"
     enabled: "{{ keyd_service_enabled }}"
     state: "{{ keyd_service_state }}"
+  # --check では keyd が実際には入らず、サービスが存在しないので、導入予定のときは飛ばす
+  when: not (ansible_check_mode and keyd_install_result is changed)

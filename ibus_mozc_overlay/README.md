@@ -43,6 +43,8 @@ Mozc の設定ファイル `~/.config/mozc/config1.db` の `overlay_keymaps` に
 ## 戻し方
 
 ```sh
-mv ~/.config/mozc/config1.db.bak-ansible ~/.config/mozc/config1.db
+cp -p ~/.config/mozc/config1.db.bak-ansible ~/.config/mozc/config1.db
 pkill -x mozc_server
 ```
+
+バックアップはコピーで戻すので残ります。ロールを再実行すると、オーバーレイがまた追加されます。
