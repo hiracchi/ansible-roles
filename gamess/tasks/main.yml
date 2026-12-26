@@ -57,9 +57,9 @@
         state: link
         force: true  # check モードなどで、リンク先がまだ無くても作れるようにする
       loop:
-        - { name: gcc, target: gcc }
-        - { name: cc, target: gcc }
-        - { name: gfortran, target: gfortran }
+        - {name: gcc, target: gcc}
+        - {name: cc, target: gcc}
+        - {name: gfortran, target: gfortran}
       when: gamess_gcc_version | length > 0
 
     - name: Extract the source tarball (copied from the controller)
@@ -121,10 +121,10 @@
         replace: "{{ item.replace }}"
       loop:
         # Ubuntu の /bin/csh は、環境によって BSD csh になり、rungms を解釈できない(Illegal variable name)
-        - { regexp: '^#!/bin/csh -f$', replace: '#!{{ gamess_tcsh_path }} -f' }
-        - { regexp: '^set SCR=~/gamess/restart$', replace: 'set SCR={{ gamess_scr_dir }}' }
-        - { regexp: '^set USERSCR=~/gamess/restart$', replace: 'set USERSCR={{ gamess_userscr_dir }}' }
-        - { regexp: '^set GMSPATH=~/gamess$', replace: 'set GMSPATH={{ gamess_install_dir }}' }
+        - {regexp: '^#!/bin/csh -f$', replace: '#!{{ gamess_tcsh_path }} -f'}
+        - {regexp: '^set SCR=~/gamess/restart$', replace: 'set SCR={{ gamess_scr_dir }}'}
+        - {regexp: '^set USERSCR=~/gamess/restart$', replace: 'set USERSCR={{ gamess_userscr_dir }}'}
+        - {regexp: '^set GMSPATH=~/gamess$', replace: 'set GMSPATH={{ gamess_install_dir }}'}
 
     - name: Ensure modulefile directory exists
       ansible.builtin.file:

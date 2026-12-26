@@ -10,9 +10,9 @@
     group: "{{ llama_cpp_group }}"
     mode: "{{ item.mode }}"
   loop:
-    - { path: "{{ llama_cpp_nfs_base_dir }}", mode: '0775' }
-    - { path: "{{ llama_cpp_bin_dir }}", mode: '0755' }
-    - { path: "{{ llama_cpp_models_dir }}", mode: '0775' }
+    - {path: "{{ llama_cpp_nfs_base_dir }}", mode: '0775'}
+    - {path: "{{ llama_cpp_bin_dir }}", mode: '0755'}
+    - {path: "{{ llama_cpp_models_dir }}", mode: '0775'}
   loop_control:
     label: "{{ item.path }}"
 

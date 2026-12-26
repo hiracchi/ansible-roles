@@ -28,5 +28,5 @@ rtx_config_schedule_id: 99
 # 変更後に、ここへ接続できることを確認する。確認に失敗したら、保存せず、時限再起動に戻させる。
 # クラスタのノードなどを足すと、より確かになる(例: { host: "10.71.99.101", port: 22 })
 rtx_config_verify_targets:
-  - { host: "{{ rtx_host }}", port: 22 }
+  - {host: "{{ rtx_host }}", port: 22}
 rtx_config_verify_timeout: 60
