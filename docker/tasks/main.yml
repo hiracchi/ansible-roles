@@ -10,6 +10,26 @@
           - ansible_facts['os_family'] == "Debian"
         fail_msg: "This role only supports Debian/Ubuntu family hosts."
 
+    # 指定パスが未マウントなら、何も変更しないうちに失敗させる
+    - name: Check the required mount
+      ansible.builtin.command:
+        argv:
+          - mountpoint
+          - -q
+          - "{{ docker_required_mount }}"
+      register: docker_required_mount_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: docker_required_mount | length > 0
+
+    - name: Assert the required mount is mounted
+      ansible.builtin.assert:
+        that:
+          - docker_required_mount_check.rc == 0
+        fail_msg: "{{ docker_required_mount }} がマウントされていません。先にマウントしてから実行してください。"
+      when: docker_required_mount | length > 0
+
     - name: Install prerequisite packages for Docker
       become: true
       ansible.builtin.apt:
@@ -97,6 +117,56 @@
         mode: "0644"
       notify: Restart Docker
 
+    # 保存先のディスクがマウントされてから、containerd と Docker を起動する
+    - name: Require mounts for Docker and containerd
+      when: (docker_containerd_root | length > 0) or (docker_required_mount | length > 0)
+      block:
+        - name: Create systemd drop-in directories
+          become: true
+          ansible.builtin.file:
+            path: "/etc/systemd/system/{{ item }}.service.d"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+          loop:
+            - containerd
+            - docker
+
+        # 条件に応じた行だけを出力する(trim_blocks により、制御行は空行を残さない)
+        - name: Write systemd drop-in to require the mounts
+          become: true
+          ansible.builtin.copy:
+            content: |
+              [Unit]
+              {% if docker_containerd_root | length > 0 %}
+              RequiresMountsFor={{ docker_containerd_root }}
+              {% endif %}
+              {% if docker_required_mount | length > 0 %}
+              RequiresMountsFor={{ docker_required_mount }}
+              AssertPathIsMountPoint={{ docker_required_mount }}
+              {% endif %}
+            dest: "/etc/systemd/system/{{ item }}.service.d/10-mounts.conf"
+            owner: root
+            group: root
+            mode: "0644"
+          loop:
+            - containerd
+            - docker
+          notify: Reload systemd
+
+        # 10-mounts.conf に統合したため、以前別の role が置いたファイルを消す
+        - name: Remove the old mount drop-in files
+          become: true
+          ansible.builtin.file:
+            path: "/etc/systemd/system/{{ item }}.service.d/20-require-mount.conf"
+            state: absent
+          loop:
+            - containerd
+            - docker
+          when: docker_required_mount | length > 0
+          notify: Reload systemd
+
     - name: Move containerd root
       when: docker_containerd_root | length > 0
       block:
@@ -154,36 +224,6 @@
             line: 'root = "{{ docker_containerd_root }}"'
             insertbefore: BOF
           notify: Restart containerd
-
-        # 保存先のディスクがマウントされてから、containerd と Docker を起動する
-        - name: Create systemd drop-in directories
-          become: true
-          ansible.builtin.file:
-            path: "/etc/systemd/system/{{ item }}.service.d"
-            state: directory
-            owner: root
-            group: root
-            mode: "0755"
-          loop:
-            - containerd
-            - docker
-
-        - name: Wait for the mount of the containerd root
-          become: true
-          ansible.builtin.copy:
-            content: |
-              [Unit]
-              RequiresMountsFor={{ docker_containerd_root }}
-            dest: "/etc/systemd/system/{{ item }}.service.d/10-mounts.conf"
-            owner: root
-            group: root
-            mode: "0644"
-          loop:
-            - containerd
-            - docker
-          notify:
-            - Reload systemd
-            - Restart containerd
 
         - name: Flush handlers to apply the containerd root
           ansible.builtin.meta: flush_handlers

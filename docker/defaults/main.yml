@@ -15,5 +15,8 @@ docker_data_root: "/var/lib/docker"
 # 指定すると、既定の場所にあるデータを移してから、設定を切り替える(その間、Docker のコンテナが短時間止まる)
 docker_containerd_root: ""
 
+# 空なら何もしない。指定パスがマウントポイントでないと docker と containerd を起動させない
+docker_required_mount: ""
+
 # HTTP や自己署名証明書のレジストリ(例: "registry.example.com:5000")。空なら設定しない
 docker_insecure_registry: ""
