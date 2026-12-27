@@ -1,0 +1,86 @@
+---
+- name: Verify the platform is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == "Linux"
+      - ansible_facts['architecture'] == "x86_64"
+    fail_msg: "chezmoi ロールは x86_64 の Linux だけに対応しています"
+    quiet: true
+
+- name: Download chezmoi
+  become: true
+  ansible.builtin.get_url:
+    url: "https://github.com/twpayne/chezmoi/releases/download/{{ chezmoi_version }}/chezmoi_{{ chezmoi_version[1:] }}_linux_amd64.tar.gz"
+    dest: "/var/cache/chezmoi-{{ chezmoi_version }}.tar.gz"
+    checksum: "sha256:{{ chezmoi_sha256 }}"
+    mode: "0644"
+
+- name: Create the chezmoi directory
+  become: true
+  ansible.builtin.file:
+    path: "/opt/chezmoi/{{ chezmoi_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Check the chezmoi binary
+  become: true
+  ansible.builtin.stat:
+    path: "/opt/chezmoi/{{ chezmoi_version }}/chezmoi"
+  register: chezmoi_binary
+
+# check モードでは取得も展開もしないので、まだ無い版の展開とリンクは飛ばす
+- name: Install the chezmoi binary
+  when: not ansible_check_mode or chezmoi_binary.stat.exists
+  block:
+    - name: Extract chezmoi
+      become: true
+      ansible.builtin.unarchive:
+        src: "/var/cache/chezmoi-{{ chezmoi_version }}.tar.gz"
+        dest: "/opt/chezmoi/{{ chezmoi_version }}"
+        remote_src: true
+        include: [chezmoi]
+        creates: "/opt/chezmoi/{{ chezmoi_version }}/chezmoi"
+
+    - name: Link chezmoi
+      become: true
+      ansible.builtin.file:
+        src: "/opt/chezmoi/{{ chezmoi_version }}/chezmoi"
+        dest: /usr/local/bin/chezmoi
+        state: link
+        # 手で入れた chezmoi が /usr/local/bin にあっても、このロールの版に置き換える
+        force: true
+
+- name: Import dotfiles
+  when:
+    - chezmoi_dotfiles_repo | length > 0
+    - chezmoi_users | length > 0
+  block:
+    - name: Verify the dotfiles settings
+      ansible.builtin.assert:
+        that:
+          - chezmoi_dotfiles_repo is match('(ssh://|[\w.-]+@[\w.-]+:)')
+          - chezmoi_known_hosts | length > 0
+        fail_msg: "chezmoi_dotfiles_repo は SSH の URL で指定し、chezmoi_known_hosts は空にしないでください"
+        quiet: true
+
+    - name: Install git and the SSH client
+      become: true
+      ansible.builtin.apt:
+        name:
+          - git
+          - openssh-client
+        state: present
+      when: ansible_facts['os_family'] == "Debian"
+
+    # ロールに指定したタグは、include_tasks の中のタスクに引き継がれないので apply で付ける
+    - name: Import dotfiles for each user
+      ansible.builtin.include_tasks:
+        file: user.yml
+        apply:
+          tags: [chezmoi]
+      loop: "{{ chezmoi_users }}"
+      loop_control:
+        loop_var: chezmoi_user
+      tags: [chezmoi]

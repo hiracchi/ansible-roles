@@ -1,0 +1,22 @@
+---
+# chezmoi(dotfiles の管理)。
+# GitHub のリリースの tar.gz を /opt/chezmoi/<版> に展開し、/usr/local/bin/chezmoi にリンクする。
+chezmoi_version: "v2.75.0"
+# chezmoi_<版(v なし)>_linux_amd64.tar.gz の SHA256
+chezmoi_sha256: "b98d9f3b398399417924a8f999b36a3bad6f970d0758897f7299abf437e18f84"
+
+# dotfiles の取り込み。空なら chezmoi の導入だけを行う。
+# SSH の URL を指定する(例: "git@github.com:example/dotfiles.git")
+chezmoi_dotfiles_repo: ""
+# 取り込むユーザー名のリスト(例: ["example"])。ユーザーは先に作っておく
+chezmoi_users: []
+# true のときだけ chezmoi apply を実行する
+chezmoi_apply: false
+
+# 各ユーザーの ~/.ssh に置くファイル名
+chezmoi_deploy_key_name: "id_ed25519_chezmoi_dotfiles"
+chezmoi_known_hosts_name: "known_hosts_chezmoi"
+# 信頼するホスト鍵。GitHub が公開している値
+# https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+chezmoi_known_hosts:
+  - "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"

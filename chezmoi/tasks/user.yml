@@ -1,0 +1,252 @@
+---
+# 1 ユーザー分の dotfiles の取り込み。
+# 対象ユーザーでの実行は、become_user ではなく runuser を使う。
+# sudo の昇格先を root に限定した環境でも動き、一般ユーザー向けの一時ファイルも作らないため。
+- name: "Look up the user {{ chezmoi_user }}"
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ chezmoi_user }}"
+    fail_key: false
+  register: chezmoi_getent
+
+- name: "Verify the user {{ chezmoi_user }} exists"
+  ansible.builtin.assert:
+    that:
+      - chezmoi_getent.ansible_facts.getent_passwd[chezmoi_user] is not none
+    fail_msg: "ユーザー {{ chezmoi_user }} がありません。先に作成してください。"
+    quiet: true
+  when: not ansible_check_mode
+
+- name: "Explain the skipped user {{ chezmoi_user }} in check mode"
+  ansible.builtin.debug:
+    msg: "ユーザー {{ chezmoi_user }} がまだ無いため、check モードでは取り込みの確認を飛ばします。"
+  when: chezmoi_getent.ansible_facts.getent_passwd[chezmoi_user] is none
+
+- name: "Set up dotfiles for {{ chezmoi_user }}"
+  when: chezmoi_getent.ansible_facts.getent_passwd[chezmoi_user] is not none
+  vars:
+    chezmoi_passwd: "{{ chezmoi_getent.ansible_facts.getent_passwd[chezmoi_user] }}"
+    chezmoi_gid: "{{ chezmoi_passwd[2] }}"
+    chezmoi_home: "{{ chezmoi_passwd[4] }}"
+    chezmoi_ssh_dir: "{{ chezmoi_home }}/.ssh"
+    chezmoi_key: "{{ chezmoi_ssh_dir }}/{{ chezmoi_deploy_key_name }}"
+    chezmoi_known_hosts_file: "{{ chezmoi_ssh_dir }}/{{ chezmoi_known_hosts_name }}"
+    chezmoi_source_dir: "{{ chezmoi_home }}/.local/share/chezmoi"
+    # ~/.ssh/config、/etc/ssh/ssh_config、agent に依存せず、この鍵と known_hosts だけを使う
+    chezmoi_ssh_command: >-
+      ssh -F /dev/null -i {{ chezmoi_key | quote }}
+      -o IdentitiesOnly=yes -o IdentityAgent=none
+      -o {{ ('UserKnownHostsFile=' ~ chezmoi_known_hosts_file) | quote }}
+      -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes -o UpdateHostKeys=no
+      -o BatchMode=yes -o ConnectTimeout=15
+    # 環境変数を引き継がずに、対象ユーザーで実行する
+    chezmoi_run_as:
+      - runuser
+      - -u
+      - "{{ chezmoi_user }}"
+      - --
+      - env
+      - -i
+      - "HOME={{ chezmoi_home }}"
+      - "USER={{ chezmoi_user }}"
+      - "LOGNAME={{ chezmoi_user }}"
+      - PATH=/usr/local/bin:/usr/bin:/bin
+      - LANG=C.UTF-8
+    # 取得のときは、利用者の git の設定(URL の書き換えなど)も使わない
+    chezmoi_git_env:
+      - GIT_CONFIG_GLOBAL=/dev/null
+      - GIT_TERMINAL_PROMPT=0
+      - "GIT_SSH_COMMAND={{ chezmoi_ssh_command }}"
+  block:
+    - name: "Create the SSH directory of {{ chezmoi_user }}"
+      become: true
+      ansible.builtin.file:
+        path: "{{ chezmoi_ssh_dir }}"
+        state: directory
+        owner: "{{ chezmoi_user }}"
+        group: "{{ chezmoi_gid }}"
+        mode: "0700"
+
+    - name: "Create the deploy key of {{ chezmoi_user }}"
+      become: true
+      ansible.builtin.command:
+        argv: >-
+          {{ chezmoi_run_as + ['ssh-keygen', '-q', '-t', 'ed25519', '-N', '',
+             '-C', 'chezmoi-deploy-key ' ~ chezmoi_user ~ '@' ~ inventory_hostname, '-f', chezmoi_key] }}
+        chdir: /
+        creates: "{{ chezmoi_key }}"
+
+    - name: "Check the SSH directory of {{ chezmoi_user }}"
+      become: true
+      ansible.builtin.stat:
+        path: "{{ chezmoi_ssh_dir }}"
+      register: chezmoi_ssh_dir_stat
+
+    - name: "Write the known_hosts file of {{ chezmoi_user }}"
+      become: true
+      ansible.builtin.copy:
+        dest: "{{ chezmoi_known_hosts_file }}"
+        content: |
+          # Managed by Ansible (chezmoi role)
+          {% for line in chezmoi_known_hosts %}
+          {{ line }}
+          {% endfor %}
+        owner: "{{ chezmoi_user }}"
+        group: "{{ chezmoi_gid }}"
+        mode: "0644"
+      when: not ansible_check_mode or chezmoi_ssh_dir_stat.stat.exists
+
+    - name: "Check the deploy key of {{ chezmoi_user }}"
+      become: true
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ chezmoi_key }}"
+        - "{{ chezmoi_known_hosts_file }}"
+      register: chezmoi_ssh_files
+
+    - name: "Explain the skipped import of {{ chezmoi_user }} in check mode"
+      ansible.builtin.debug:
+        msg: "deploy key または known_hosts がまだ無いため、check モードではリポジトリの確認以降を飛ばします。"
+      when: chezmoi_ssh_files.results | rejectattr('stat.exists') | list | length > 0
+
+    - name: "Import the repository for {{ chezmoi_user }}"
+      when: chezmoi_ssh_files.results | rejectattr('stat.exists') | list | length == 0
+      block:
+        - name: "Check the repository is readable by {{ chezmoi_user }}"
+          become: true
+          ansible.builtin.command:
+            argv: "{{ chezmoi_run_as + chezmoi_git_env + ['git', 'ls-remote', '--', chezmoi_dotfiles_repo, 'HEAD'] }}"
+            chdir: /
+          register: chezmoi_ls_remote
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        # -y が出力するのは公開鍵だけ(秘密鍵は読み出さない)
+        - name: "Read the public key of {{ chezmoi_user }}"
+          become: true
+          ansible.builtin.command:
+            argv: "{{ chezmoi_run_as + ['ssh-keygen', '-y', '-P', '', '-f', chezmoi_key] }}"
+            chdir: /
+          register: chezmoi_public_key
+          changed_when: false
+          check_mode: false
+          when: chezmoi_ls_remote.rc != 0
+
+        - name: "Explain how to register the deploy key of {{ chezmoi_user }}"
+          ansible.builtin.debug:
+            msg:
+              - "{{ chezmoi_dotfiles_repo }} を読めないため、{{ chezmoi_user }} の取り込みを飛ばします。"
+              - "エラー: {{ chezmoi_ls_remote.stderr_lines | join(' / ') }}"
+              - "登録: リポジトリの Settings > Deploy keys > Add deploy key に次の 1 行を貼る(Allow write access は付けない)。"
+              - "{{ chezmoi_public_key.stdout }}"
+              - "登録した後に、もう一度適用してください。"
+          when: chezmoi_ls_remote.rc != 0
+
+        - name: "Use the repository for {{ chezmoi_user }}"
+          when: chezmoi_ls_remote.rc == 0
+          block:
+            - name: "Check the source directory of {{ chezmoi_user }}"
+              become: true
+              ansible.builtin.find:
+                paths: "{{ chezmoi_source_dir }}"
+                file_type: any
+                hidden: true
+              register: chezmoi_source_files
+
+            # 既にある source は変えない(pull もしない)
+            - name: "Initialize the source directory of {{ chezmoi_user }}"
+              become: true
+              ansible.builtin.command:
+                argv: >-
+                  {{ chezmoi_run_as + chezmoi_git_env
+                     + ['chezmoi', 'init', '--no-tty', '--source', chezmoi_source_dir, '--', chezmoi_dotfiles_repo] }}
+                chdir: /
+              when: chezmoi_source_files.matched == 0
+              changed_when: true
+
+            - name: "Check the source repository of {{ chezmoi_user }}"
+              become: true
+              ansible.builtin.stat:
+                path: "{{ chezmoi_source_dir }}/.git"
+              register: chezmoi_source_git
+
+            - name: "Read the origin of the source of {{ chezmoi_user }}"
+              become: true
+              ansible.builtin.command:
+                argv: >-
+                  {{ chezmoi_run_as + ['GIT_CONFIG_GLOBAL=/dev/null',
+                     'git', '-C', chezmoi_source_dir, 'config', '--local', '--get', 'remote.origin.url'] }}
+                chdir: /
+              register: chezmoi_origin
+              changed_when: false
+              failed_when: chezmoi_origin.rc not in [0, 1]
+              check_mode: false
+              when: chezmoi_source_git.stat.exists
+
+            - name: "Manage the source of {{ chezmoi_user }}"
+              when:
+                - chezmoi_source_git.stat.exists
+                - chezmoi_origin.stdout == chezmoi_dotfiles_repo
+              block:
+                - name: "Read core.sshCommand of the source of {{ chezmoi_user }}"
+                  become: true
+                  ansible.builtin.command:
+                    argv: >-
+                      {{ chezmoi_run_as + ['git', '-C', chezmoi_source_dir,
+                         'config', '--local', '--get', 'core.sshCommand'] }}
+                    chdir: /
+                  register: chezmoi_current_ssh_command
+                  changed_when: false
+                  failed_when: chezmoi_current_ssh_command.rc not in [0, 1]
+                  check_mode: false
+
+                # 以後の chezmoi update が同じ鍵を使う。利用者が別の値を設定していれば変えない
+                - name: "Set core.sshCommand of the source of {{ chezmoi_user }}"
+                  become: true
+                  ansible.builtin.command:
+                    argv: >-
+                      {{ chezmoi_run_as + ['git', '-C', chezmoi_source_dir,
+                         'config', '--local', 'core.sshCommand', chezmoi_ssh_command] }}
+                    chdir: /
+                  when:
+                    - chezmoi_current_ssh_command.stdout != chezmoi_ssh_command
+                    - chezmoi_current_ssh_command.stdout | length == 0 or chezmoi_key in chezmoi_current_ssh_command.stdout
+                  changed_when: true
+
+                - name: "Apply the dotfiles of {{ chezmoi_user }}"
+                  when: chezmoi_apply | bool
+                  block:
+                    - name: "Check for unapplied dotfiles of {{ chezmoi_user }}"
+                      become: true
+                      ansible.builtin.command:
+                        argv: "{{ chezmoi_run_as + ['chezmoi', 'status', '--no-tty', '--source', chezmoi_source_dir] }}"
+                        chdir: /
+                      register: chezmoi_status
+                      changed_when: false
+                      check_mode: false
+
+                    # --force は付けない。手で変えたファイルがあれば、上書きせずに失敗する
+                    - name: "Run chezmoi apply for {{ chezmoi_user }}"
+                      become: true
+                      ansible.builtin.command:
+                        argv: "{{ chezmoi_run_as + ['chezmoi', 'apply', '--no-tty', '--source', chezmoi_source_dir] }}"
+                        chdir: /
+                      when: chezmoi_status.stdout | length > 0
+                      changed_when: true
+
+                - name: "Explain how to apply the dotfiles of {{ chezmoi_user }}"
+                  ansible.builtin.debug:
+                    msg: >-
+                      chezmoi apply は実行していません。{{ chezmoi_user }} でログインして、
+                      chezmoi diff で確認してから chezmoi apply を実行してください。
+                  when: not (chezmoi_apply | bool)
+
+            - name: "Explain the untouched source of {{ chezmoi_user }}"
+              ansible.builtin.debug:
+                msg: >-
+                  {{ chezmoi_source_dir }} は {{ chezmoi_dotfiles_repo }} の clone ではないため、何も変えません。
+              when:
+                - not ansible_check_mode
+                - not chezmoi_source_git.stat.exists or chezmoi_origin.stdout != chezmoi_dotfiles_repo

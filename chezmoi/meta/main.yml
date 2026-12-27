@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  description: "Ansible role to install chezmoi and initialize dotfiles with a read-only deploy key."
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+
+dependencies: []
