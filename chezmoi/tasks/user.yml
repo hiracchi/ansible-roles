@@ -72,7 +72,7 @@
       ansible.builtin.command:
         argv: >-
           {{ chezmoi_run_as + ['ssh-keygen', '-q', '-t', 'ed25519', '-N', '',
-             '-C', 'chezmoi-deploy-key ' ~ chezmoi_user ~ '@' ~ inventory_hostname, '-f', chezmoi_key] }}
+             '-C', chezmoi_user ~ '@' ~ inventory_hostname ~ ':dotfiles-ro', '-f', chezmoi_key] }}
         chdir: /
         creates: "{{ chezmoi_key }}"
 
